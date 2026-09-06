@@ -29,3 +29,9 @@
 - [x] Prevent consecutive opening holes from aligning vertically
 - [x] Add regression tests for opening count, straight ledge geometry, and hole separation
 - [x] Re-run validation and save the revised opening-course checkpoint
+
+- [x] Match the reference with dense straight horizontal ledges split into two long segments
+- [x] Alternate hole positions across the screen to create a forced zig-zag descent
+- [x] Keep holes narrow and the course dense while preserving the corrected tilt mapping
+- [x] Add regression tests for alternating hole sides and two-segment ledge structure
+- [x] Re-run validation and save the reference-matched checkpoint

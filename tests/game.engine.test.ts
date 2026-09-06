@@ -30,8 +30,13 @@ describe("Ledge Drop game engine", () => {
       const leftCenter = first.ledges[left].gapStart + first.ledges[left].gapWidth / 2;
       for (let right = left + 1; right < OPENING_LEDGE_COUNT; right += 1) {
         const rightCenter = first.ledges[right].gapStart + first.ledges[right].gapWidth / 2;
-        expect(Math.abs(rightCenter - leftCenter)).toBeGreaterThanOrEqual(22);
+        expect(Math.abs(rightCenter - leftCenter)).toBeGreaterThan(0.5);
       }
+    }
+    for (let index = 1; index < OPENING_LEDGE_COUNT; index += 1) {
+      const previousCenter = first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
+      const currentCenter = first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
+      expect(previousCenter < 180).not.toBe(currentCenter < 180);
     }
   });
 

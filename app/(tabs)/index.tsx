@@ -48,7 +48,13 @@ type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 function Football({ x, y, rotation, boost }: { x: number; y: number; rotation: number; boost: boolean }) {
   return (
     <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI})`}>
-      {boost ? <Circle r={24} fill="#FFE45E" opacity={0.24} /> : null}
+      {boost ? (
+        <G>
+          <Circle r={29} fill="#FF6B5E" opacity={0.18} />
+          <Path d="M-10 10 C-16 19 -10 27 0 32 C-3 25 5 23 7 16 C11 22 14 25 13 30 C20 20 15 10 8 5 C9 12 5 16 1 19 C4 12 0 7 -3 3 C-4 9 -7 11 -10 10Z" fill="#FF3B2F" opacity={0.98} />
+          <Path d="M-5 13 C-9 19 -5 24 1 27 C0 22 5 20 6 15 C9 20 10 22 9 24 C13 17 9 12 5 9 C5 13 2 16 0 17 C2 13 0 10 -1 8 C-2 11 -3 13 -5 13Z" fill="#FFE45E" />
+        </G>
+      ) : null}
       <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
       <Circle r={PLAYER_RADIUS} fill="#8D3D1F" stroke="#FFF4D6" strokeWidth={2.5} />
       <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill="#D86B2F" />

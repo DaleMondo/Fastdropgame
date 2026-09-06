@@ -41,7 +41,8 @@ export type GameState = {
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
 export const PLAYER_RADIUS = 15;
 export const LEDGE_HEIGHT = 9;
-export const OPENING_LEDGE_COUNT = 10;
+export const OPENING_LEDGE_COUNT = 7;
+export const REMOVED_OPENING_LEDGE_COUNT = 3;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
 
@@ -136,7 +137,7 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
   const firstSpacing = openingSpacing(height);
   const laterSpacing = postOpeningSpacing(height);
   const openingReverse = random() > 0.5;
-  let y = Math.max(180, height * 0.27);
+  let y = Math.max(180, height * 0.27) + firstSpacing * REMOVED_OPENING_LEDGE_COUNT;
   let nextId = 1;
   let previousGapCenter: number | null = null;
 
@@ -148,11 +149,12 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     ledges.push(ledge);
     previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
 
-    if (index >= OPENING_LEDGE_COUNT && index % 5 === 0) {
+    if ((index + 1) % 5 === 0) {
+      const powerUpSpacing = index < OPENING_LEDGE_COUNT ? firstSpacing : laterSpacing;
       powerUps.push({
         id: nextId++,
         x: clamp(ledge.gapStart + ledge.gapWidth / 2, 28, width - 28),
-        y: y - laterSpacing * 0.44,
+        y: y - powerUpSpacing * 0.44,
         taken: false,
       });
     }

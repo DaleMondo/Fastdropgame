@@ -16,9 +16,11 @@ describe("Ledge Drop game engine", () => {
 
     expect(first.ledges.length).toBeGreaterThan(10);
     expect(first.powerUps.length).toBeGreaterThan(2);
+    expect(first.powerUps[0].x).toBeCloseTo(first.ledges[4].gapStart + first.ledges[4].gapWidth / 2, 0);
+    expect(first.powerUps[1].x).toBeCloseTo(first.ledges[9].gapStart + first.ledges[9].gapWidth / 2, 0);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThan(0);
-    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(10);
+    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(OPENING_LEDGE_COUNT);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT).every((ledge) => ledge.x === 0 && ledge.width === 360)).toBe(true);
     expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(70);
     for (let index = 1; index < OPENING_LEDGE_COUNT; index += 1) {

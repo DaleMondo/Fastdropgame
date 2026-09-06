@@ -40,3 +40,9 @@
 - [x] Distinguish web preview limitations from Android sensor availability in the status UI
 - [x] Add regression coverage for the inverted tilt mapping and platform-aware sensor state
 - [x] Re-run validation and save the sensor fix checkpoint
+
+- [x] Remove the first three ledges from the opening challenge so the descent starts more forgivingly
+- [x] Place speed power-ups on every fifth level
+- [x] Add a visible flame trail and glow while the speed boost is active
+- [x] Add regression coverage for the new opening count and power-up cadence
+- [x] Re-run validation and save the balance update checkpoint

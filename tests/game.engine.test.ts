@@ -69,6 +69,7 @@ describe("Ledge Drop game engine", () => {
     expect(getLevelForDistance(20000)).toBe(100);
     expect(getLevelScrollSpeed(1)).toBeLessThan(getLevelScrollSpeed(50));
     expect(getLevelScrollSpeed(50)).toBeLessThan(getLevelScrollSpeed(100));
+    expect(getLevelScrollSpeed(100)).toBeLessThan(560);
     expect(later.level).toBeGreaterThan(early.level);
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
     expect(later.ledges[0].color).toBe(getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length]);

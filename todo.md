@@ -75,3 +75,11 @@
 - [x] Allow purchased balls to be selected for future runs
 - [x] Add regression coverage for scoring, persistence, purchase, and selection
 - [x] Re-run validation and save the points-and-shop checkpoint
+
+- [x] Keep the first landing page fixed and non-scrolling
+- [x] Move the ball shop to a dedicated second page with clear navigation
+- [x] Expand the catalogue to 20 balls priced from 100 to 20,000 points, including multiple 500-point balls
+- [x] Preserve local ownership, point balance, and selected-ball persistence across the two pages
+- [x] Slow the speed ramp after the first 30 seconds while keeping the one-way progression
+- [x] Add regression coverage for navigation, catalogue pricing, persistence, and softer speed progression
+- [x] Re-run validation and save the two-page shop checkpoint

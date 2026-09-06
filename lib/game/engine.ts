@@ -68,7 +68,7 @@ export function getLevelForDistance(distance: number) {
 
 export function getLevelScrollSpeed(level: number) {
   const normalized = clamp(level, 1, MAX_LEVEL) - 1;
-  return 24 + (normalized / (MAX_LEVEL - 1)) * 696;
+  return 24 + (normalized / (MAX_LEVEL - 1)) * 520;
 }
 
 /** Backwards-compatible helper for callers that treat elapsed distance as progress. */

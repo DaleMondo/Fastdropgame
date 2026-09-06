@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import { BALL_CATALOG, getBallSkin, purchaseBall } from "../lib/game/shop";
 
 describe("Ledge Drop ball shop", () => {
-  it("defines the basic ball and the requested 500/1000 point prices", () => {
-    expect(BALL_CATALOG.map((ball) => ball.price)).toEqual([0, 500, 1000]);
+  it("defines 20 balls from 100 to 20000 points with two 500-point options", () => {
+    expect(BALL_CATALOG).toHaveLength(20);
+    const premiumPrices = BALL_CATALOG.slice(1).map((ball) => ball.price);
+    expect(Math.min(...premiumPrices)).toBe(100);
+    expect(Math.max(...premiumPrices)).toBe(20000);
+    expect(premiumPrices.filter((price) => price === 500)).toHaveLength(2);
     expect(getBallSkin("missing").id).toBe("classic");
   });
 

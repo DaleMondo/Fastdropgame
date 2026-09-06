@@ -3,6 +3,7 @@ import { Accelerometer } from "expo-sensors";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   LayoutChangeEvent,
@@ -27,7 +28,7 @@ import Svg, {
 } from "react-native-svg";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { BALL_CATALOG, getBallSkin, purchaseBall, type BallSkin } from "@/lib/game/shop";
+import { getBallSkin, type BallSkin } from "@/lib/game/shop";
 import {
   DANGER_RATIO,
   formatScore,
@@ -44,7 +45,6 @@ import {
 
 const BEST_SCORE_KEY = "ledge-drop-best-score";
 const POINTS_BANK_KEY = "ledge-drop-points-bank";
-const OWNED_BALLS_KEY = "ledge-drop-owned-balls";
 const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
 
 type Phase = "title" | "playing" | "paused" | "gameover";
@@ -173,9 +173,7 @@ export default function HomeScreen() {
   const [game, setGame] = useState<GameState | null>(null);
   const [bestScore, setBestScore] = useState(0);
   const [bankPoints, setBankPoints] = useState(0);
-  const [ownedBallIds, setOwnedBallIds] = useState<string[]>(["classic"]);
   const [selectedBallId, setSelectedBallId] = useState("classic");
-  const [shopNotice, setShopNotice] = useState("");
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>(Platform.OS === "web" ? "android-only" : "checking");
   const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
@@ -186,26 +184,29 @@ export default function HomeScreen() {
     Promise.all([
       AsyncStorage.getItem(BEST_SCORE_KEY),
       AsyncStorage.getItem(POINTS_BANK_KEY),
-      AsyncStorage.getItem(OWNED_BALLS_KEY),
       AsyncStorage.getItem(SELECTED_BALL_KEY),
-    ]).then(([bestValue, pointsValue, ownedValue, selectedValue]) => {
+    ]).then(([bestValue, pointsValue, selectedValue]) => {
       if (!mountedRef.current) return;
       if (bestValue) setBestScore(Number(bestValue));
       if (pointsValue) setBankPoints(Number(pointsValue));
-      if (ownedValue) {
-        try {
-          const parsed = JSON.parse(ownedValue);
-          if (Array.isArray(parsed) && parsed.includes("classic")) setOwnedBallIds(parsed);
-        } catch {
-          // Keep the default classic ball when stored data is invalid.
-        }
-      }
       if (selectedValue) setSelectedBallId(selectedValue);
     });
     return () => {
       mountedRef.current = false;
     };
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    Promise.all([AsyncStorage.getItem(POINTS_BANK_KEY), AsyncStorage.getItem(SELECTED_BALL_KEY)]).then(([pointsValue, selectedValue]) => {
+      if (!active) return;
+      if (pointsValue) setBankPoints(Number(pointsValue));
+      if (selectedValue) setSelectedBallId(selectedValue);
+    });
+    return () => {
+      active = false;
+    };
+  }, []));
 
   useEffect(() => {
     let subscription: { remove: () => void } | undefined;
@@ -280,30 +281,6 @@ export default function HomeScreen() {
     setNotice("The ball reached the danger line.");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
   }, [saveBest]);
-
-  const handleBallShopPress = useCallback((ball: BallSkin) => {
-    if (ownedBallIds.includes(ball.id)) {
-      setSelectedBallId(ball.id);
-      AsyncStorage.setItem(SELECTED_BALL_KEY, ball.id).catch(() => undefined);
-      setShopNotice(`${ball.name.toUpperCase()} SELECTED`);
-      return;
-    }
-
-    if (bankPoints < ball.price) {
-      setShopNotice(`NEED ${ball.price - bankPoints} MORE POINTS`);
-      return;
-    }
-
-    const purchase = purchaseBall(bankPoints, ownedBallIds, ball.id);
-    if (!purchase.success) return;
-    setOwnedBallIds(purchase.ownedBallIds);
-    setBankPoints(purchase.points);
-    setSelectedBallId(ball.id);
-    AsyncStorage.setItem(POINTS_BANK_KEY, String(purchase.points)).catch(() => undefined);
-    AsyncStorage.setItem(OWNED_BALLS_KEY, JSON.stringify(purchase.ownedBallIds)).catch(() => undefined);
-    AsyncStorage.setItem(SELECTED_BALL_KEY, ball.id).catch(() => undefined);
-    setShopNotice(`${ball.name.toUpperCase()} UNLOCKED`);
-  }, [bankPoints, ownedBallIds]);
 
   useEffect(() => {
     if (phase !== "playing") {
@@ -417,27 +394,15 @@ export default function HomeScreen() {
                 <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
               </View>
             </View>
-            <View style={styles.shopCard}>
-              <View style={styles.shopHeader}>
-                <Text style={styles.cardTitle}>BALL SHOP</Text>
+            <View style={styles.pointsCard}>
+              <View>
+                <Text style={styles.cardTitle}>BANKED POINTS</Text>
                 <Text style={styles.bankValue}>{bankPoints} PTS</Text>
               </View>
-              <View style={styles.shopGrid}>
-                {BALL_CATALOG.map((ball) => {
-                  const owned = ownedBallIds.includes(ball.id);
-                  const selected = selectedBallId === ball.id;
-                  return (
-                    <Pressable key={ball.id} onPress={() => handleBallShopPress(ball)} style={({ pressed }) => [styles.shopItem, selected && styles.shopItemSelected, pressed && styles.shopItemPressed]}>
-                      <View style={[styles.shopBall, { backgroundColor: ball.outer, borderColor: ball.accent }]}>
-                        <View style={[styles.shopBallInner, { backgroundColor: ball.inner }]} />
-                      </View>
-                      <Text style={styles.shopName}>{ball.name}</Text>
-                      <Text style={[styles.shopPrice, selected && styles.shopPriceSelected]}>{selected ? "SELECTED" : owned ? "USE" : `${ball.price} PTS`}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {shopNotice ? <Text style={styles.shopNotice}>{shopNotice}</Text> : null}
+              <Pressable onPress={() => router.push("/shop")} style={({ pressed }) => [styles.shopButton, pressed && styles.shopButtonPressed]}>
+                <Text style={styles.shopButtonText}>BALL SHOP</Text>
+                <Text style={styles.shopButtonArrow}>→</Text>
+              </Pressable>
             </View>
             <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
               <Text style={styles.primaryButtonText}>PLAY NOW</Text>
@@ -522,19 +487,12 @@ const styles = StyleSheet.create({
   cardTitle: { color: "#31B7FF", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
   cardBody: { color: "#FFF4D6", fontSize: 14, lineHeight: 21, marginTop: 8 },
   cardStats: { flexDirection: "row", gap: 36, marginTop: 16 },
-  shopCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12 },
-  shopHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  bankValue: { color: "#FFE45E", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  shopGrid: { flexDirection: "row", gap: 8, marginTop: 10 },
-  shopItem: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "#FFFFFF12" },
-  shopItemSelected: { borderColor: "#B8F34A88", backgroundColor: "#B8F34A12" },
-  shopItemPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
-  shopBall: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  shopBallInner: { width: 21, height: 21, borderRadius: 11 },
-  shopName: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", marginTop: 5 },
-  shopPrice: { color: "#A8B2D8", fontSize: 8, fontWeight: "900", letterSpacing: 0.8, marginTop: 3 },
-  shopPriceSelected: { color: "#B8F34A" },
-  shopNotice: { color: "#FF9A8D", fontSize: 9, fontWeight: "900", letterSpacing: 1, textAlign: "center", marginTop: 8 },
+  pointsCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  bankValue: { color: "#FFE45E", fontSize: 18, fontWeight: "900", letterSpacing: 1, marginTop: 3 },
+  shopButton: { borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: "#31B7FF", flexDirection: "row", alignItems: "center", gap: 8 },
+  shopButtonPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
+  shopButtonText: { color: "#101936", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  shopButtonArrow: { color: "#101936", fontSize: 18, fontWeight: "900" },
   statLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
   statValue: { color: "#FFE45E", fontSize: 17, fontWeight: "900", marginTop: 3 },
   primaryButton: { width: "100%", maxWidth: 370, marginTop: 18, borderRadius: 17, backgroundColor: "#FF6B5E", paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: "#FF6B5E", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 8 },

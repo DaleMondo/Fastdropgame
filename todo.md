@@ -83,3 +83,13 @@
 - [x] Slow the speed ramp after the first 30 seconds while keeping the one-way progression
 - [x] Add regression coverage for navigation, catalogue pricing, persistence, and softer speed progression
 - [x] Re-run validation and save the two-page shop checkpoint
+
+- [x] Rename all visible branding and app configuration from Ledge Drop to Fast Drop
+- [x] Make the player ball smaller and slow the speed ramp further without reversing progression
+- [x] Widen the ledge gaps slightly again
+- [x] Redesign the 20-ball catalogue with real football, baseball, bowling ball, patterned balls, and a tiny 20,000-point tennis ball
+- [x] Add a persistent owned-ball collection screen and allow re-selection of purchased balls
+- [x] Add a tap-to-switch control mode between tilt and bottom-screen left/right arrows
+- [x] Seed the local testing balance with 100,000 points
+- [x] Add regression coverage for branding, ball catalogue, controls, persistence, and balance
+- [x] Re-run validation and save the Fast Drop checkpoint

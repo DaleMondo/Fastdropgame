@@ -46,12 +46,16 @@ import {
 const BEST_SCORE_KEY = "ledge-drop-best-score";
 const POINTS_BANK_KEY = "ledge-drop-points-bank";
 const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
+const CONTROL_MODE_KEY = "fast-drop-control-mode";
+const TEST_STARTING_POINTS = 100000;
 
 type Phase = "title" | "playing" | "paused" | "gameover";
 type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
+type ControlMode = "tilt" | "arrows";
 
 function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: number; rotation: number; boost: boolean; radius: number; skin: BallSkin }) {
-  const scale = radius / PLAYER_RADIUS;
+  const displayRadius = skin.shape === "tennis" ? radius * 0.7 : radius;
+  const scale = displayRadius / PLAYER_RADIUS;
   return (
     <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scale})`}>
       {boost ? (
@@ -63,12 +67,38 @@ function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: numbe
       ) : null}
       <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
       <Circle r={PLAYER_RADIUS} fill={skin.outer} stroke={skin.accent} strokeWidth={2.5} />
-      <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill={skin.inner} />
-      <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke={skin.accent} strokeWidth={2.2} strokeLinecap="round" />
-      <Path d="M-3-13 L2 2" fill="none" stroke={skin.accent} strokeWidth={2.5} strokeLinecap="round" />
-      <Line x1={-6} y1={-10} x2={0} y2={-11} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
-      <Line x1={-5} y1={-6} x2={1} y2={-7} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
-      <Circle cx={-6} cy={-10} r={2.5} fill={skin.accent} opacity={0.75} />
+      {skin.shape === "baseball" ? (
+        <G>
+          <Path d="M-12-9 Q0 0 12 9" fill="none" stroke={skin.accent} strokeWidth={2.3} strokeDasharray="3 3" />
+          <Path d="M-12 9 Q0 0 12-9" fill="none" stroke={skin.accent} strokeWidth={2.3} strokeDasharray="3 3" />
+        </G>
+      ) : skin.shape === "bowling" ? (
+        <G>
+          <Circle cx={-5} cy={-5} r={2.8} fill={skin.accent} />
+          <Circle cx={2} cy={-7} r={2.8} fill={skin.accent} />
+          <Circle cx={0} cy={1} r={2.8} fill={skin.accent} />
+        </G>
+      ) : skin.shape === "tennis" ? (
+        <G>
+          <Path d="M-12-8 Q0 0 12 8" fill="none" stroke={skin.accent} strokeWidth={2} />
+          <Path d="M-12 8 Q0 0 12-8" fill="none" stroke={skin.accent} strokeWidth={2} />
+        </G>
+      ) : skin.shape === "pattern" ? (
+        <G>
+          <Path d="M-15-4 Q-5-15 6-8 T15 2" fill="none" stroke={skin.accent} strokeWidth={3} strokeLinecap="round" />
+          <Path d="M-13 8 Q-3-3 8 5" fill="none" stroke={skin.inner} strokeWidth={3} strokeLinecap="round" />
+          <Circle cx={-5} cy={5} r={2.5} fill={skin.accent} />
+        </G>
+      ) : (
+        <G>
+          <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill={skin.inner} />
+          <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke={skin.accent} strokeWidth={2.2} strokeLinecap="round" />
+          <Path d="M-3-13 L2 2" fill="none" stroke={skin.accent} strokeWidth={2.5} strokeLinecap="round" />
+          <Line x1={-6} y1={-10} x2={0} y2={-11} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
+          <Line x1={-5} y1={-6} x2={1} y2={-7} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
+          <Circle cx={-6} cy={-10} r={2.5} fill={skin.accent} opacity={0.75} />
+        </G>
+      )}
     </G>
   );
 }
@@ -168,12 +198,15 @@ export default function HomeScreen() {
   const frameRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number | null>(null);
   const tiltRef = useRef(0);
+  const sensorTiltRef = useRef(0);
+  const manualTiltRef = useRef(0);
   const mountedRef = useRef(true);
   const [phase, setPhase] = useState<Phase>("title");
   const [game, setGame] = useState<GameState | null>(null);
   const [bestScore, setBestScore] = useState(0);
   const [bankPoints, setBankPoints] = useState(0);
   const [selectedBallId, setSelectedBallId] = useState("classic");
+  const [controlMode, setControlMode] = useState<ControlMode>("tilt");
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>(Platform.OS === "web" ? "android-only" : "checking");
   const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
@@ -185,11 +218,16 @@ export default function HomeScreen() {
       AsyncStorage.getItem(BEST_SCORE_KEY),
       AsyncStorage.getItem(POINTS_BANK_KEY),
       AsyncStorage.getItem(SELECTED_BALL_KEY),
-    ]).then(([bestValue, pointsValue, selectedValue]) => {
+      AsyncStorage.getItem(CONTROL_MODE_KEY),
+    ]).then(([bestValue, pointsValue, selectedValue, controlValue]) => {
       if (!mountedRef.current) return;
       if (bestValue) setBestScore(Number(bestValue));
-      if (pointsValue) setBankPoints(Number(pointsValue));
+      const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
+      const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
+      setBankPoints(seededPoints);
+      if (seededPoints !== persistedPoints) AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(() => undefined);
       if (selectedValue) setSelectedBallId(selectedValue);
+      if (controlValue === "tilt" || controlValue === "arrows") setControlMode(controlValue);
     });
     return () => {
       mountedRef.current = false;
@@ -198,10 +236,14 @@ export default function HomeScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    Promise.all([AsyncStorage.getItem(POINTS_BANK_KEY), AsyncStorage.getItem(SELECTED_BALL_KEY)]).then(([pointsValue, selectedValue]) => {
+    Promise.all([AsyncStorage.getItem(POINTS_BANK_KEY), AsyncStorage.getItem(SELECTED_BALL_KEY), AsyncStorage.getItem(CONTROL_MODE_KEY)]).then(([pointsValue, selectedValue, controlValue]) => {
       if (!active) return;
-      if (pointsValue) setBankPoints(Number(pointsValue));
+      const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
+      const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
+      setBankPoints(seededPoints);
+      if (seededPoints !== persistedPoints) AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(() => undefined);
       if (selectedValue) setSelectedBallId(selectedValue);
+      if (controlValue === "tilt" || controlValue === "arrows") setControlMode(controlValue);
     });
     return () => {
       active = false;
@@ -236,7 +278,7 @@ export default function HomeScreen() {
         Accelerometer.setUpdateInterval(120);
         subscription = Accelerometer.addListener(({ x }) => {
           const nextTilt = mapAccelerometerToSteer(x);
-          tiltRef.current = nextTilt;
+          sensorTiltRef.current = nextTilt;
           setTiltLevel(nextTilt);
           if (mountedRef.current) setSensorStatus("ready");
         });
@@ -251,6 +293,18 @@ export default function HomeScreen() {
       subscription?.remove();
     };
   }, []);
+
+  const setManualSteer = useCallback((value: number) => {
+    manualTiltRef.current = value;
+    if (controlMode === "arrows") tiltRef.current = value;
+  }, [controlMode]);
+
+  const toggleControlMode = useCallback(() => {
+    const nextMode: ControlMode = controlMode === "tilt" ? "arrows" : "tilt";
+    setControlMode(nextMode);
+    tiltRef.current = nextMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
+    AsyncStorage.setItem(CONTROL_MODE_KEY, nextMode).catch(() => undefined);
+  }, [controlMode]);
 
   const saveBest = useCallback((score: number) => {
     if (score <= bestScore) return;
@@ -295,7 +349,7 @@ export default function HomeScreen() {
       lastFrameRef.current = timestamp;
       const current = gameRef.current;
       if (current) {
-        const tilt = tiltRef.current;
+        const tilt = controlMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
         const result = stepGame(current, tilt, dt, playfield.width, playfield.height);
         gameRef.current = result.state;
         setGame(result.state);
@@ -319,7 +373,7 @@ export default function HomeScreen() {
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [endRun, phase, playfield.height, playfield.width]);
+  }, [controlMode, endRun, phase, playfield.height, playfield.width]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -366,15 +420,27 @@ export default function HomeScreen() {
         ) : null}
 
         {isLive ? (
-          <View style={[styles.controlDock, { pointerEvents: "none" }]}>
-            <View style={styles.tiltStatus}>
+          <View style={styles.controlDock}>
+            <Pressable onPress={toggleControlMode} style={styles.tiltStatus}>
               <Text style={styles.sensorHint}>
-                {sensorStatus === "ready" ? "TILT TO STEER" : sensorStatus === "android-only" ? "OPEN ON ANDROID FOR TILT" : sensorStatus === "checking" ? "CONNECTING SENSOR" : "ALLOW MOTION ACCESS"}
+                {controlMode === "tilt" ? (sensorStatus === "ready" ? "TILT TO STEER · TAP FOR ARROWS" : sensorStatus === "android-only" ? "ANDROID TILT · TAP FOR ARROWS" : "CONNECTING TILT · TAP FOR ARROWS") : "ARROWS ACTIVE · TAP FOR TILT"}
               </Text>
-              <View style={styles.tiltTrack}>
-                <View style={[styles.tiltCenter, { left: `${50 + tiltLevel * 42}%` }]} />
+              {controlMode === "tilt" ? (
+                <View style={styles.tiltTrack}>
+                  <View style={[styles.tiltCenter, { left: `${50 + tiltLevel * 42}%` }]} />
+                </View>
+              ) : null}
+            </Pressable>
+            {controlMode === "arrows" ? (
+              <View style={styles.arrowRow}>
+                <Pressable onPressIn={() => setManualSteer(-1)} onPressOut={() => setManualSteer(0)} style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowButtonPressed]}>
+                  <Text style={styles.arrowText}>←</Text>
+                </Pressable>
+                <Pressable onPressIn={() => setManualSteer(1)} onPressOut={() => setManualSteer(0)} style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowButtonPressed]}>
+                  <Text style={styles.arrowText}>→</Text>
+                </Pressable>
               </View>
-            </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -384,8 +450,8 @@ export default function HomeScreen() {
               <Text style={styles.brandBall}>◈</Text>
             </View>
             <Text style={styles.kicker}>NEON STADIUM ARCADE</Text>
-            <Text style={styles.title}>LEDGE{`\n`}DROP</Text>
-            <Text style={styles.subtitle}>Ten lines. Ten choices. Chase the drop.</Text>
+            <Text style={styles.title}>FAST{`\n`}DROP</Text>
+            <Text style={styles.subtitle}>One way down. Fast choices. Chase the drop.</Text>
             <View style={styles.titleCard}>
               <Text style={styles.cardTitle}>HOW TO PLAY</Text>
               <Text style={styles.cardBody}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
@@ -472,7 +538,11 @@ const styles = StyleSheet.create({
   boostText: { color: "#FFE45E", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
   notice: { position: "absolute", top: "39%", alignSelf: "center", backgroundColor: "#FFE45E", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, zIndex: 8, transform: [{ rotate: "-4deg" }] },
   noticeText: { color: "#101936", fontWeight: "900", fontSize: 13, letterSpacing: 1.4 },
-  controlDock: { position: "absolute", left: 20, right: 20, bottom: 22, alignItems: "center", zIndex: 7 },
+  controlDock: { position: "absolute", left: 20, right: 20, bottom: 20, alignItems: "center", zIndex: 7 },
+  arrowRow: { flexDirection: "row", gap: 28, marginTop: 10 },
+  arrowButton: { width: 72, height: 48, borderRadius: 16, backgroundColor: "#FF6B5E", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#FFF4D655" },
+  arrowButtonPressed: { opacity: 0.76, transform: [{ scale: 0.95 }] },
+  arrowText: { color: "#101936", fontSize: 28, fontWeight: "900" },
   tiltStatus: { alignItems: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: "#101936CC", borderWidth: 1, borderColor: "#FFFFFF22" },
   tiltTrack: { position: "relative", width: 160, height: 4, borderRadius: 2, backgroundColor: "#A8B2D855", marginTop: 8 },
   tiltCenter: { position: "absolute", left: 75, top: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: "#31B7FF", shadowColor: "#31B7FF", shadowOpacity: 0.8, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 5 },

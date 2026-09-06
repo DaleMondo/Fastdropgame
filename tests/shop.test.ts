@@ -9,6 +9,12 @@ describe("Ledge Drop ball shop", () => {
     expect(Math.min(...premiumPrices)).toBe(100);
     expect(Math.max(...premiumPrices)).toBe(20000);
     expect(premiumPrices.filter((price) => price === 500)).toHaveLength(2);
+    expect(getBallSkin("classic").shape).toBe("football");
+    expect(getBallSkin("baseball").shape).toBe("baseball");
+    expect(getBallSkin("bowling").shape).toBe("bowling");
+    expect(getBallSkin("tennis").price).toBe(20000);
+    expect(getBallSkin("tennis").shape).toBe("tennis");
+    expect(BALL_CATALOG.filter((ball) => ball.shape === "pattern").length).toBeGreaterThan(10);
     expect(getBallSkin("missing").id).toBe("classic");
   });
 

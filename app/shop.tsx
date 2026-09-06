@@ -9,6 +9,20 @@ import { BALL_CATALOG, purchaseBall, type BallSkin } from "@/lib/game/shop";
 const POINTS_BANK_KEY = "ledge-drop-points-bank";
 const OWNED_BALLS_KEY = "ledge-drop-owned-balls";
 const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
+const TEST_STARTING_POINTS = 100000;
+
+function BallGraphic({ ball, size = 58 }: { ball: BallSkin; size?: number }) {
+  const small = size * 0.62;
+  return (
+    <View style={[styles.ballPreview, { width: size, height: size, borderRadius: size / 2, backgroundColor: ball.outer, borderColor: ball.accent }]}>
+      {ball.shape === "baseball" ? <View style={[styles.patternMark, { width: small, height: 4, backgroundColor: ball.accent, transform: [{ rotate: "35deg" }] }]} /> : null}
+      {ball.shape === "bowling" ? <View style={styles.pinDots}><View style={[styles.pinDot, { backgroundColor: ball.accent }]} /><View style={[styles.pinDot, { backgroundColor: ball.accent }]} /><View style={[styles.pinDot, { backgroundColor: ball.accent }]} /></View> : null}
+      {ball.shape === "tennis" ? <View style={[styles.tennisMark, { borderColor: ball.accent, width: small, height: small }]} /> : null}
+      {ball.shape === "pattern" ? <View style={[styles.patternMark, { backgroundColor: ball.accent }]} /> : null}
+      {ball.shape === "football" ? <View style={[styles.footballMark, { backgroundColor: ball.inner, borderColor: ball.accent }]} /> : null}
+    </View>
+  );
+}
 
 export default function ShopScreen() {
   const [bankPoints, setBankPoints] = useState(0);
@@ -24,7 +38,10 @@ export default function ShopScreen() {
       AsyncStorage.getItem(SELECTED_BALL_KEY),
     ]).then(([pointsValue, ownedValue, selectedValue]) => {
       if (!active) return;
-      if (pointsValue) setBankPoints(Number(pointsValue));
+      const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
+      const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
+      setBankPoints(seededPoints);
+      if (seededPoints !== persistedPoints) AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(() => undefined);
       if (ownedValue) {
         try {
           const parsed = JSON.parse(ownedValue);
@@ -68,9 +85,7 @@ export default function ShopScreen() {
     const selected = selectedBallId === item.id;
     return (
       <Pressable onPress={() => handleBallPress(item)} style={({ pressed }) => [styles.ballCard, selected && styles.ballCardSelected, pressed && styles.ballCardPressed]}>
-        <View style={[styles.ballPreview, { backgroundColor: item.outer, borderColor: item.accent }]}>
-          <View style={[styles.ballPreviewInner, { backgroundColor: item.inner }]} />
-        </View>
+        <BallGraphic ball={item} size={58} />
         <Text style={styles.ballName}>{item.name}</Text>
         <Text style={[styles.ballPrice, selected && styles.ballPriceSelected]}>
           {selected ? "SELECTED" : owned ? "USE" : item.price.toLocaleString() + " PTS"}
@@ -106,6 +121,10 @@ export default function ShopScreen() {
               </View>
               <Text style={styles.subtitle}>Collect points while you survive. Buy a new look and take it into the drop.</Text>
               <Text style={styles.notice}>{notice}</Text>
+              <Text style={styles.collectionTitle}>MY COLLECTION · {ownedBallIds.length}/20</Text>
+              <View style={styles.collectionRow}>
+                {BALL_CATALOG.filter((ball) => ownedBallIds.includes(ball.id)).map((ball) => <View key={ball.id} style={styles.collectionChip}><BallGraphic ball={ball} size={30} /><Text style={styles.collectionName}>{ball.name}</Text></View>)}
+              </View>
             </View>
           )}
           ListFooterComponent={<Text style={styles.footer}>20 balls. One run at a time.</Text>}
@@ -132,8 +151,17 @@ const styles = StyleSheet.create({
   ballCard: { flex: 1, minHeight: 150, alignItems: "center", justifyContent: "center", paddingVertical: 14, borderRadius: 18, backgroundColor: "#1B2750", borderWidth: 1, borderColor: "#FFFFFF16" },
   ballCardSelected: { borderColor: "#B8F34A99", backgroundColor: "#B8F34A12" },
   ballCardPressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
-  ballPreview: { width: 58, height: 58, borderRadius: 29, borderWidth: 3, alignItems: "center", justifyContent: "center" },
+  ballPreview: { borderWidth: 3, alignItems: "center", justifyContent: "center" },
   ballPreviewInner: { width: 37, height: 37, borderRadius: 19 },
+  footballMark: { width: "58%", height: "36%", borderWidth: 1, borderRadius: 99, transform: [{ rotate: "-28deg" }] },
+  patternMark: { width: "58%", height: 7, borderRadius: 7, transform: [{ rotate: "-28deg" }] },
+  tennisMark: { borderWidth: 2, borderRadius: 99, transform: [{ rotate: "35deg" }] },
+  pinDots: { flexDirection: "row", gap: 3 },
+  pinDot: { width: 7, height: 7, borderRadius: 4 },
+  collectionTitle: { color: "#31B7FF", fontSize: 10, fontWeight: "900", letterSpacing: 1.7, marginTop: 6 },
+  collectionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginBottom: 14 },
+  collectionChip: { alignItems: "center", gap: 3 },
+  collectionName: { color: "#A8B2D8", fontSize: 8, fontWeight: "800" },
   ballName: { color: "#FFF4D6", fontSize: 13, fontWeight: "900", marginTop: 10 },
   ballPrice: { color: "#A8B2D8", fontSize: 10, fontWeight: "900", letterSpacing: 0.7, marginTop: 5 },
   ballPriceSelected: { color: "#B8F34A" },

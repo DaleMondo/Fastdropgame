@@ -55,7 +55,7 @@ export const STAGE_PALETTES = [
   ["#FF4D6D", "#FF9F1C", "#2EC4B6", "#4361EE"],
   ["#F72585", "#4CC9F0", "#F9C74F", "#90BE6D"],
 ] as const;
-export const PLAYER_RADIUS = 15;
+export const PLAYER_RADIUS = 13;
 export const LEDGE_HEIGHT = 9;
 export const OPENING_LEDGE_COUNT = 7;
 export const REMOVED_OPENING_LEDGE_COUNT = 3;
@@ -68,7 +68,7 @@ export function getLevelForDistance(distance: number) {
 
 export function getLevelScrollSpeed(level: number) {
   const normalized = clamp(level, 1, MAX_LEVEL) - 1;
-  return 24 + (normalized / (MAX_LEVEL - 1)) * 520;
+  return 22 + (normalized / (MAX_LEVEL - 1)) * 400;
 }
 
 /** Backwards-compatible helper for callers that treat elapsed distance as progress. */
@@ -140,7 +140,7 @@ function makeLedge(
   preferredSide: number,
   openingPosition: number | null = null,
 ): Ledge {
-  const gapWidth = clamp(PLAYER_RADIUS * 2.8 + random() * 5, 42, 50);
+  const gapWidth = clamp(PLAYER_RADIUS * 3.1 + random() * 6, 48, 58);
   const gapStart = openingPosition === null
     ? chooseGapStart(width, gapWidth, random, previousGapCenter, preferredSide)
     : chooseOpeningGapStart(width, gapWidth, openingPosition, random);

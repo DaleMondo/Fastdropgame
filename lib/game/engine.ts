@@ -40,11 +40,13 @@ export type GameState = {
   powerUps: PowerUp[];
   nextId: number;
   stage: number;
+  level: number;
 };
 
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
-export const STAGE_DURATION_SECONDS = 30;
-export const STAGE_SCROLL_SPEEDS = [30, 48, 72, 108, 156, 220, 306, 428, 600, 800, 900] as const;
+export const MAX_LEVEL = 100;
+export const LEVEL_DISTANCE = 100;
+export const PICKUP_FALL_INTERVAL = 10;
 export const STAGE_PALETTES = [
   ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"],
   ["#5BE7FF", "#FF8A65", "#D8FF62", "#B08CFF"],
@@ -60,13 +62,18 @@ export const REMOVED_OPENING_LEDGE_COUNT = 3;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
 
-export function getScrollStage(elapsed: number) {
-  return Math.max(0, Math.floor(Math.max(0, elapsed) / STAGE_DURATION_SECONDS));
+export function getLevelForDistance(distance: number) {
+  return Math.min(MAX_LEVEL, 1 + Math.floor(Math.max(0, distance) / LEVEL_DISTANCE));
 }
 
-export function getBaseScrollSpeed(elapsed: number) {
-  const stage = getScrollStage(elapsed);
-  return STAGE_SCROLL_SPEEDS[Math.min(stage, STAGE_SCROLL_SPEEDS.length - 1)];
+export function getLevelScrollSpeed(level: number) {
+  const normalized = clamp(level, 1, MAX_LEVEL) - 1;
+  return 30 + (normalized / (MAX_LEVEL - 1)) * 870;
+}
+
+/** Backwards-compatible helper for callers that treat elapsed distance as progress. */
+export function getBaseScrollSpeed(progress: number) {
+  return getLevelScrollSpeed(getLevelForDistance(progress));
 }
 
 export function getStagePalette(stage: number) {
@@ -170,7 +177,7 @@ function makePowerUp(ledge: Ledge, width: number, id: number, levelNumber: numbe
     id,
     x: clamp(x, 26, width - 26),
     y: ledge.y - PLAYER_RADIUS - 18,
-    kind: Math.floor((levelNumber - 1) / 5) % 2 === 0 ? "speed" : "clear",
+    kind: Math.floor((levelNumber - 1) / PICKUP_FALL_INTERVAL) % 2 === 0 ? "speed" : "clear",
     taken: false,
   };
 }
@@ -194,7 +201,7 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     ledges.push(ledge);
     previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
 
-    if ((index + 1) % 5 === 0) {
+    if ((index + 1) % PICKUP_FALL_INTERVAL === 0) {
       powerUps.push(makePowerUp(ledge, width, nextId++, index + 1));
     }
 
@@ -213,6 +220,7 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     scrollSpeed: getBaseScrollSpeed(0),
     powerUntil: 0,
     stage: 0,
+    level: 1,
     player: { x: width / 2, y: Math.min(150, height * 0.25), vx: 0, vy: 0, rotation: 0, radius: PLAYER_RADIUS },
     ledges,
     powerUps,
@@ -236,7 +244,7 @@ function addMoreWorld(state: GameState, width: number, height: number, randomSee
     const ledge = makeLedge(ledges.length, lastY, width, random, nextId++, previousGapCenter, ledges.length % 2);
     ledges.push(ledge);
     previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
-    if (ledges.length % 5 === 0) {
+    if (ledges.length % PICKUP_FALL_INTERVAL === 0) {
       powerUps.push(makePowerUp(ledge, width, nextId++, ledges.length));
     }
   }
@@ -249,14 +257,15 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const nextElapsed = state.elapsed + safeDt;
   const acceleration = clamp(tilt, -1, 1);
   const boostActive = state.powerUntil > nextElapsed;
-  const speedMultiplier = boostActive ? 1.92 : 1;
+  const movementMultiplier = boostActive ? 1.92 : 1;
   const activeRadius = boostActive ? PLAYER_RADIUS * 0.68 : PLAYER_RADIUS;
-  const stage = getScrollStage(nextElapsed);
-  const scrollSpeed = Math.min(900, getBaseScrollSpeed(nextElapsed) * speedMultiplier);
+  const level = getLevelForDistance(state.distance + getLevelScrollSpeed(state.level) * safeDt);
+  const stage = Math.floor((level - 1) / 10);
+  const scrollSpeed = getLevelScrollSpeed(level);
   const cameraY = state.cameraY + scrollSpeed * safeDt;
   const previousY = state.player.y;
-  const maxHorizontalSpeed = 720 * speedMultiplier;
-  let vx = state.player.vx + acceleration * 3400 * safeDt * speedMultiplier;
+  const maxHorizontalSpeed = 720 * movementMultiplier;
+  let vx = state.player.vx + acceleration * 3400 * safeDt * movementMultiplier;
   vx *= Math.pow(0.9, safeDt * 60);
   vx = clamp(vx, -maxHorizontalSpeed, maxHorizontalSpeed);
   let x = state.player.x + vx * safeDt;
@@ -324,6 +333,7 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
     powerUps,
     player: { x, y, vx, vy, rotation, radius: powerUntil > nextElapsed ? PLAYER_RADIUS * 0.68 : PLAYER_RADIUS },
     stage,
+    level,
   };
   const expandedState = addMoreWorld(nextBase, width, height, Math.floor(nextElapsed * 1000) + state.nextId * 17);
   const stagePalette = getStagePalette(stage);

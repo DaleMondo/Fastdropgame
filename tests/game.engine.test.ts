@@ -4,9 +4,11 @@ import {
   createInitialGame,
   getBaseScrollSpeed,
   getRemainingBoostSeconds,
-  getScrollStage,
+  getLevelForDistance,
+  getLevelScrollSpeed,
   getStagePalette,
   OPENING_LEDGE_COUNT,
+  PICKUP_FALL_INTERVAL,
   PLAYER_RADIUS,
   isBoostActive,
   mapAccelerometerToSteer,
@@ -22,8 +24,9 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps.length).toBeGreaterThan(2);
     expect(first.powerUps[0].kind).toBe("speed");
     expect(first.powerUps[1].kind).toBe("clear");
-    expect(first.powerUps[0].x < first.ledges[4].gapStart || first.powerUps[0].x > first.ledges[4].gapStart + first.ledges[4].gapWidth).toBe(true);
-    expect(first.powerUps[0].y).toBe(first.ledges[4].y - PLAYER_RADIUS - 18);
+    expect(first.powerUps[0].y).toBe(first.ledges[PICKUP_FALL_INTERVAL - 1].y - PLAYER_RADIUS - 18);
+    expect(first.powerUps[1].y).toBe(first.ledges[PICKUP_FALL_INTERVAL * 2 - 1].y - PLAYER_RADIUS - 18);
+    expect(first.powerUps[0].x < first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart || first.powerUps[0].x > first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart + first.ledges[PICKUP_FALL_INTERVAL - 1].gapWidth).toBe(true);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(42);
     expect(first.scrollSpeed).toBe(getBaseScrollSpeed(0));
@@ -60,9 +63,13 @@ describe("Ledge Drop game engine", () => {
     const early = stepGame(initial, 0, 0.2, 360, 720).state;
     const later = stepGame({ ...early, elapsed: 32, distance: 1400 }, 0, 0.2, 360, 720).state;
 
-    expect(getScrollStage(29.99)).toBe(0);
-    expect(getScrollStage(30)).toBe(1);
-    expect(later.stage).toBe(1);
+    expect(getLevelForDistance(0)).toBe(1);
+    expect(getLevelForDistance(99)).toBe(1);
+    expect(getLevelForDistance(100)).toBe(2);
+    expect(getLevelForDistance(20000)).toBe(100);
+    expect(getLevelScrollSpeed(1)).toBeLessThan(getLevelScrollSpeed(50));
+    expect(getLevelScrollSpeed(50)).toBeLessThan(getLevelScrollSpeed(100));
+    expect(later.level).toBeGreaterThan(early.level);
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
     expect(later.ledges[0].color).toBe(getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length]);
     expect(later.score).toBeGreaterThan(early.score);
@@ -85,6 +92,7 @@ describe("Ledge Drop game engine", () => {
     expect(isBoostActive(collected)).toBe(true);
     expect(getRemainingBoostSeconds(collected)).toBeGreaterThan(4);
     expect(collected.player.radius).toBeLessThan(PLAYER_RADIUS);
+    expect(collected.scrollSpeed).toBe(initial.scrollSpeed);
     expect(collected.score).toBeGreaterThan(100);
   });
 
@@ -106,6 +114,7 @@ describe("Ledge Drop game engine", () => {
     expect(collected.event).toBe("clear");
     expect(collected.state.ledges.length).toBe(before - 4);
     expect(collected.state.powerUps[1].taken).toBe(true);
+    expect(initial.powerUps[0].id).not.toBe(initial.powerUps[1].id);
   });
 
   it("ends only when the ball is inside the top danger zone", () => {

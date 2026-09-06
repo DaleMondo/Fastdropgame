@@ -60,3 +60,10 @@
 - [x] Render distinct visuals and feedback for the two pickup types
 - [x] Add regression coverage for safe placement, both effects, and unchanged ledges
 - [x] Re-run validation and save the power-up update checkpoint
+
+- [x] Replace time-based difficulty stages with a monotonic level 1–100 speed curve
+- [x] Ensure camera speed never decreases and is unaffected by the speed pickup
+- [x] Keep the speed pickup focused on smaller football size and faster steering only
+- [x] Reduce both pickup types to appear every 10 falls
+- [x] Add regression coverage for monotonic speed, level progression, and pickup cadence
+- [x] Re-run validation and save the one-way difficulty checkpoint

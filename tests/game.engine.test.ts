@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  createInitialGame,
+  getRemainingBoostSeconds,
+  isBoostActive,
+  stepGame,
+} from "../lib/game/engine";
+
+describe("Ledge Drop game engine", () => {
+  it("creates a deterministic ledge course with holes and power-ups", () => {
+    const first = createInitialGame(360, 720, 42);
+    const second = createInitialGame(360, 720, 42);
+
+    expect(first.ledges.length).toBeGreaterThan(10);
+    expect(first.powerUps.length).toBeGreaterThan(2);
+    expect(first.ledges[0]).toEqual(second.ledges[0]);
+    expect(first.ledges[0].gapWidth).toBeGreaterThan(0);
+  });
+
+  it("accelerates the scroll as a run continues", () => {
+    const initial = createInitialGame(360, 720, 5);
+    const early = stepGame(initial, 0, 0.2, 360, 720).state;
+    const later = stepGame({ ...early, elapsed: 12, distance: 1400 }, 0, 0.2, 360, 720).state;
+
+    expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
+    expect(later.score).toBeGreaterThan(early.score);
+  });
+
+  it("collects speed power-ups and exposes the temporary boost timer", () => {
+    const initial = createInitialGame(360, 720, 8);
+    const target = initial.powerUps[0];
+    const collected = stepGame(
+      {
+        ...initial,
+        player: { ...initial.player, x: target.x, y: target.y },
+      },
+      0,
+      0.016,
+      360,
+      720,
+    ).state;
+
+    expect(isBoostActive(collected)).toBe(true);
+    expect(getRemainingBoostSeconds(collected)).toBeGreaterThan(3);
+    expect(collected.score).toBeGreaterThan(100);
+  });
+
+  it("ends only when the ball is inside the top danger zone", () => {
+    const initial = createInitialGame(360, 720, 10);
+    const result = stepGame(
+      { ...initial, cameraY: 200, player: { ...initial.player, y: 280 } },
+      0,
+      0.016,
+      360,
+      720,
+    );
+
+    expect(result.event).toBe("gameover");
+  });
+});

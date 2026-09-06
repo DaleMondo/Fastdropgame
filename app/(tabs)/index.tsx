@@ -1,48 +1,433 @@
-import { ScrollView, Text, View, TouchableOpacity } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Accelerometer } from "expo-sensors";
+import * as Haptics from "expo-haptics";
+import { useKeepAwake } from "expo-keep-awake";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  G,
+  Line,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
 
 import { ScreenContainer } from "@/components/screen-container";
+import {
+  DANGER_RATIO,
+  formatScore,
+  getRemainingBoostSeconds,
+  isBoostActive,
+  isInLowZone,
+  PLAYER_RADIUS,
+  type GameState,
+  createInitialGame,
+  stepGame,
+} from "@/lib/game/engine";
 
-/**
- * Home Screen - NativeWind Example
- *
- * This template uses NativeWind (Tailwind CSS for React Native).
- * You can use familiar Tailwind classes directly in className props.
- *
- * Key patterns:
- * - Use `className` instead of `style` for most styling
- * - Theme colors: use tokens directly (bg-background, text-foreground, bg-primary, etc.); no dark: prefix needed
- * - Responsive: standard Tailwind breakpoints work on web
- * - Custom colors defined in tailwind.config.js
- */
-export default function HomeScreen() {
+const BEST_SCORE_KEY = "ledge-drop-best-score";
+type Phase = "title" | "playing" | "paused" | "gameover";
+
+function Football({ x, y, rotation, boost }: { x: number; y: number; rotation: number; boost: boolean }) {
   return (
-    <ScreenContainer className="p-6">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 gap-8">
-          {/* Hero Section */}
-          <View className="items-center gap-2">
-            <Text className="text-4xl font-bold text-foreground">Welcome</Text>
-            <Text className="text-base text-muted text-center">
-              Edit app/(tabs)/index.tsx to get started
-            </Text>
-          </View>
+    <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI})`}>
+      {boost ? <Circle r={31} fill="#FFE45E" opacity={0.24} /> : null}
+      <Ellipse cx={3} cy={26} rx={25} ry={8} fill="#070D25" opacity={0.4} />
+      <Circle r={PLAYER_RADIUS} fill="#8D3D1F" stroke="#FFF4D6" strokeWidth={2.5} />
+      <Path d="M-20-7 Q0-27 20-7 Q9 4 0 20 Q-12 5-20-7Z" fill="#D86B2F" />
+      <Path d="M-17-8 Q-4-18 16-10" fill="none" stroke="#FFF4D6" strokeWidth={3} strokeLinecap="round" />
+      <Path d="M-4-18 L3 2" fill="none" stroke="#FFF4D6" strokeWidth={3.5} strokeLinecap="round" />
+      <Line x1={-8} y1={-13} x2={0} y2={-15} stroke="#FFF4D6" strokeWidth={2.4} strokeLinecap="round" />
+      <Line x1={-7} y1={-8} x2={1} y2={-10} stroke="#FFF4D6" strokeWidth={2.4} strokeLinecap="round" />
+      <Circle cx={-8} cy={-14} r={3.5} fill="#F6A35D" opacity={0.75} />
+    </G>
+  );
+}
 
-          {/* Example Card */}
-          <View className="w-full max-w-sm self-center bg-surface rounded-2xl p-6 shadow-sm border border-border">
-            <Text className="text-lg font-semibold text-foreground mb-2">NativeWind Ready</Text>
-            <Text className="text-sm text-muted leading-relaxed">
-              Use Tailwind CSS classes directly in your React Native components.
-            </Text>
-          </View>
+function Playfield({ game, width, height }: { game: GameState; width: number; height: number }) {
+  const dangerY = height * DANGER_RATIO;
+  const lowY = height * 0.72;
+  const visibleLedges = game.ledges.filter((ledge) => {
+    const y = ledge.y - game.cameraY;
+    return y > -40 && y < height + 50;
+  });
+  const visiblePowerUps = game.powerUps.filter((powerUp) => {
+    const y = powerUp.y - game.cameraY;
+    return !powerUp.taken && y > -50 && y < height + 50;
+  });
+  const boost = isBoostActive(game);
 
-          {/* Example Button */}
-          <View className="items-center">
-            <TouchableOpacity className="bg-primary px-6 py-3 rounded-full active:opacity-80">
-              <Text className="text-background font-semibold">Get Started</Text>
-            </TouchableOpacity>
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#101936" />
+          <Stop offset="0.55" stopColor="#182553" />
+          <Stop offset="1" stopColor="#263362" />
+        </LinearGradient>
+        <LinearGradient id="ledge" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.34" />
+          <Stop offset="0.4" stopColor="#FFFFFF" stopOpacity="0" />
+          <Stop offset="1" stopColor="#000000" stopOpacity="0.18" />
+        </LinearGradient>
+      </Defs>
+      <Rect width={width} height={height} fill="url(#sky)" />
+      <Circle cx={width * 0.14} cy={height * 0.25} r={120} fill="#8C6BFF" opacity={0.1} />
+      <Circle cx={width * 0.93} cy={height * 0.64} r={160} fill="#31B7FF" opacity={0.08} />
+      <Line x1={0} y1={lowY} x2={width} y2={lowY} stroke="#B8F34A" strokeWidth={1.5} strokeDasharray="8 9" opacity={0.45} />
+      <SvgText x={18} y={lowY - 10} fill="#B8F34A" fontSize={10} fontWeight="700" letterSpacing={1.4}>
+        LOW ZONE
+      </SvgText>
+      <Rect x={0} y={0} width={width} height={dangerY} fill="#FF3B5C" opacity={0.12} />
+      <Line x1={0} y1={dangerY} x2={width} y2={dangerY} stroke="#FF6B5E" strokeWidth={2} opacity={0.9} />
+      <SvgText x={width - 18} y={dangerY - 10} fill="#FF9A8D" fontSize={10} fontWeight="700" textAnchor="end" letterSpacing={1.2}>
+        DANGER
+      </SvgText>
+      {visibleLedges.map((ledge) => {
+        const y = ledge.y - game.cameraY;
+        const holeEnd = ledge.gapStart + ledge.gapWidth;
+        return (
+          <G key={ledge.id}>
+            <Rect x={ledge.gapStart - 7} y={y + 8} width={ledge.gapWidth + 14} height={18} rx={9} fill="#070D25" opacity={0.3} />
+            <Rect x={0} y={y} width={Math.max(0, ledge.gapStart)} height={18} rx={9} fill={ledge.color} />
+            <Rect x={holeEnd} y={y} width={Math.max(0, width - holeEnd)} height={18} rx={9} fill={ledge.color} />
+            <Rect x={0} y={y} width={Math.max(0, ledge.gapStart)} height={7} rx={4} fill="url(#ledge)" opacity={0.65} />
+            <Rect x={holeEnd} y={y} width={Math.max(0, width - holeEnd)} height={7} rx={4} fill="url(#ledge)" opacity={0.65} />
+          </G>
+        );
+      })}
+      {visiblePowerUps.map((powerUp) => {
+        const y = powerUp.y - game.cameraY;
+        return (
+          <G key={powerUp.id}>
+            <Circle cx={powerUp.x} cy={y} r={25} fill="#FFE45E" opacity={0.14} />
+            <Circle cx={powerUp.x} cy={y} r={17} fill="#FFE45E" stroke="#FFF4D6" strokeWidth={2} />
+            <Path d={`M${powerUp.x + 4} ${y - 12} L${powerUp.x - 5} ${y - 1} L${powerUp.x + 1} ${y - 1} L${powerUp.x - 5} ${y + 12} L${powerUp.x + 10} ${y - 5} L${powerUp.x + 4} ${y - 5}Z`} fill="#9A6511" />
+          </G>
+        );
+      })}
+      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} />
+    </Svg>
+  );
+}
+
+function Pill({ children, color = "#A8B2D8" }: { children: React.ReactNode; color?: string }) {
+  return (
+    <View style={[styles.pill, { borderColor: `${color}55` }]}>
+      <Text style={[styles.pillText, { color }]}>{children}</Text>
+    </View>
+  );
+}
+
+export default function HomeScreen() {
+  useKeepAwake();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const gameRef = useRef<GameState | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const lastFrameRef = useRef<number | null>(null);
+  const tiltRef = useRef(0);
+  const fallbackTiltRef = useRef(0);
+  const mountedRef = useRef(true);
+  const [phase, setPhase] = useState<Phase>("title");
+  const [game, setGame] = useState<GameState | null>(null);
+  const [bestScore, setBestScore] = useState(0);
+  const [sensorReady, setSensorReady] = useState(false);
+  const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    mountedRef.current = true;
+    AsyncStorage.getItem(BEST_SCORE_KEY).then((value) => {
+      if (value && mountedRef.current) setBestScore(Number(value));
+    });
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let subscription: { remove: () => void } | undefined;
+    let cancelled = false;
+    const connectSensor = async () => {
+      try {
+        const available = await Accelerometer.isAvailableAsync();
+        if (!available || cancelled) return;
+        if (Platform.OS === "web") {
+          const permission = await Accelerometer.requestPermissionsAsync();
+          if (!permission.granted || cancelled) return;
+        }
+        Accelerometer.setUpdateInterval(80);
+        subscription = Accelerometer.addListener(({ x }) => {
+          tiltRef.current = Math.max(-1, Math.min(1, x * 1.8));
+        });
+        if (mountedRef.current) setSensorReady(true);
+      } catch {
+        if (mountedRef.current) setSensorReady(false);
+      }
+    };
+    connectSensor();
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, []);
+
+  const saveBest = useCallback((score: number) => {
+    if (score <= bestScore) return;
+    setBestScore(score);
+    AsyncStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score))).catch(() => undefined);
+  }, [bestScore]);
+
+  const startRun = useCallback(() => {
+    const nextGame = createInitialGame(playfield.width, playfield.height);
+    gameRef.current = nextGame;
+    setGame(nextGame);
+    setNotice("");
+    setPhase("playing");
+    lastFrameRef.current = null;
+  }, [playfield.height, playfield.width]);
+
+  const endRun = useCallback((score: number) => {
+    saveBest(score);
+    setPhase("gameover");
+    setNotice("The ball reached the danger line.");
+    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+  }, [saveBest]);
+
+  useEffect(() => {
+    if (phase !== "playing") {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+      return;
+    }
+
+    const tick = (timestamp: number) => {
+      const previous = lastFrameRef.current ?? timestamp;
+      const dt = (timestamp - previous) / 1000;
+      lastFrameRef.current = timestamp;
+      const current = gameRef.current;
+      if (current) {
+        const tilt = fallbackTiltRef.current || tiltRef.current;
+        const result = stepGame(current, tilt, dt, playfield.width, playfield.height);
+        gameRef.current = result.state;
+        setGame(result.state);
+        if (result.event === "powerup") {
+          setNotice("SPEED UP!");
+          if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+        } else if (result.event === "gameover") {
+          endRun(result.state.score);
+          return;
+        } else if (result.state.powerUntil <= result.state.elapsed && current.powerUntil > current.elapsed) {
+          setNotice("");
+        }
+      }
+      frameRef.current = requestAnimationFrame(tick);
+    };
+
+    frameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    };
+  }, [endRun, phase, playfield.height, playfield.width]);
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width > 0 && height > 0 && (width !== playfield.width || height !== playfield.height)) {
+      setPlayfield({ width, height });
+    }
+  };
+
+  const pressTilt = (direction: number) => {
+    fallbackTiltRef.current = direction;
+  };
+
+  const releaseTilt = () => {
+    fallbackTiltRef.current = 0;
+  };
+
+  const currentGame = game ?? (phase === "title" ? createInitialGame(playfield.width, playfield.height, 7) : null);
+  const isLive = phase === "playing" || phase === "paused";
+
+  return (
+    <ScreenContainer edges={["top", "bottom", "left", "right"]} containerClassName="bg-[#101936]" safeAreaClassName="bg-[#101936]">
+      <View style={styles.root} onLayout={onLayout}>
+        {currentGame ? <Playfield game={currentGame} width={playfield.width} height={playfield.height} /> : null}
+
+        {isLive ? (
+          <View style={[styles.hud, { pointerEvents: "box-none" }]}>
+            <View style={styles.hudRow}>
+              <View>
+                <Text style={styles.hudLabel}>SCORE</Text>
+                <Text style={styles.scoreText}>{formatScore(currentGame?.score ?? 0)}</Text>
+              </View>
+              <View style={styles.hudRight}>
+                <Pill color={isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "#B8F34A" : "#A8B2D8"}>
+                  {isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "LOW ZONE +" : "KEEP DROPPING"}
+                </Pill>
+                <Pressable style={styles.pauseButton} onPress={() => setPhase(phase === "paused" ? "playing" : "paused")}>
+                  <Text style={styles.pauseText}>{phase === "paused" ? "▶" : "Ⅱ"}</Text>
+                </Pressable>
+              </View>
+            </View>
+            <View style={styles.speedRow}>
+              <Text style={styles.speedLabel}>SCROLL {Math.round(currentGame?.scrollSpeed ?? 0)} PX/S</Text>
+              {isBoostActive(currentGame ?? createInitialGame(1, 1)) ? <Text style={styles.boostText}>⚡ {getRemainingBoostSeconds(currentGame ?? createInitialGame(1, 1)).toFixed(1)}S</Text> : null}
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        ) : null}
+
+        {notice && phase === "playing" ? (
+          <View style={[styles.notice, { pointerEvents: "none" }]}>
+            <Text style={styles.noticeText}>{notice}</Text>
+          </View>
+        ) : null}
+
+        {isLive ? (
+          <View style={[styles.controlDock, { pointerEvents: "box-none" }]}>
+            <Pressable
+              accessibilityLabel="Roll left"
+              onPressIn={() => pressTilt(-0.85)}
+              onPressOut={releaseTilt}
+              style={({ pressed }) => [styles.controlButton, pressed && styles.controlButtonPressed]}
+            >
+              <Text style={styles.controlText}>‹</Text>
+            </Pressable>
+            <Text style={styles.sensorHint}>{sensorReady ? "TILT TO ROLL" : "TILT OR TAP"}</Text>
+            <Pressable
+              accessibilityLabel="Roll right"
+              onPressIn={() => pressTilt(0.85)}
+              onPressOut={releaseTilt}
+              style={({ pressed }) => [styles.controlButton, pressed && styles.controlButtonPressed]}
+            >
+              <Text style={styles.controlText}>›</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {phase === "title" ? (
+          <View style={styles.overlay}>
+            <View style={styles.brandMark}>
+              <Text style={styles.brandBall}>◈</Text>
+            </View>
+            <Text style={styles.kicker}>NEON STADIUM ARCADE</Text>
+            <Text style={styles.title}>LEDGE{`\n`}DROP</Text>
+            <Text style={styles.subtitle}>Roll low. Ride the gaps. Chase the drop.</Text>
+            <View style={styles.titleCard}>
+              <Text style={styles.cardTitle}>HOW TO PLAY</Text>
+              <Text style={styles.cardBody}>Tilt left and right to steer the football. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
+              <View style={styles.cardStats}>
+                <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
+                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorReady ? "TILT" : "TAP"}</Text></View>
+              </View>
+            </View>
+            <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
+              <Text style={styles.primaryButtonText}>PLAY NOW</Text>
+              <Text style={styles.primaryButtonArrow}>→</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {phase === "paused" ? (
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalKicker}>RUN PAUSED</Text>
+              <Text style={styles.modalTitle}>Take a breath.</Text>
+              <Text style={styles.modalBody}>Your football is waiting exactly where you left it.</Text>
+              <Pressable onPress={() => setPhase("playing")} style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>RESUME</Text>
+                <Text style={styles.primaryButtonArrow}>→</Text>
+              </Pressable>
+              <Pressable onPress={startRun} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>RESTART RUN</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {phase === "gameover" ? (
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <View style={styles.gameoverBadge}><Text style={styles.gameoverBadgeText}>RUN ENDED</Text></View>
+              <Text style={styles.modalTitle}>Too high.</Text>
+              <Text style={styles.modalBody}>{notice || "The ball reached the danger line."}</Text>
+              <View style={styles.resultRow}>
+                <View><Text style={styles.statLabel}>SCORE</Text><Text style={styles.resultScore}>{formatScore(game?.score ?? 0)}</Text></View>
+                <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.resultScore}>{formatScore(bestScore)}</Text></View>
+              </View>
+              <Pressable onPress={startRun} style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>DROP AGAIN</Text>
+                <Text style={styles.primaryButtonArrow}>↻</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {!currentGame && phase !== "title" ? <ActivityIndicator color="#FFE45E" /> : null}
+      </View>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#101936", overflow: "hidden" },
+  hud: { position: "absolute", top: 18, left: 20, right: 20, zIndex: 5 },
+  hudRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  hudRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  hudLabel: { color: "#A8B2D8", fontSize: 10, fontWeight: "800", letterSpacing: 2 },
+  scoreText: { color: "#FFF4D6", fontSize: 28, fontWeight: "900", letterSpacing: 1 },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: "#101936CC" },
+  pillText: { fontSize: 10, fontWeight: "800", letterSpacing: 1.1 },
+  pauseButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 19, borderWidth: 1, borderColor: "#A8B2D866", backgroundColor: "#101936DD" },
+  pauseText: { color: "#FFF4D6", fontSize: 17, fontWeight: "800" },
+  speedRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+  speedLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
+  boostText: { color: "#FFE45E", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  notice: { position: "absolute", top: "39%", alignSelf: "center", backgroundColor: "#FFE45E", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, zIndex: 8, transform: [{ rotate: "-4deg" }] },
+  noticeText: { color: "#101936", fontWeight: "900", fontSize: 13, letterSpacing: 1.4 },
+  controlDock: { position: "absolute", left: 20, right: 20, bottom: 22, flexDirection: "row", justifyContent: "space-between", alignItems: "center", zIndex: 7 },
+  controlButton: { width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", backgroundColor: "#101936E6", borderWidth: 1, borderColor: "#FFFFFF44" },
+  controlButtonPressed: { backgroundColor: "#31B7FFAA", transform: [{ scale: 0.96 }] },
+  controlText: { color: "#FFF4D6", fontSize: 42, lineHeight: 44, fontWeight: "300", marginTop: -4 },
+  sensorHint: { color: "#A8B2D8", fontSize: 10, fontWeight: "800", letterSpacing: 1.4 },
+  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, backgroundColor: "#101936E8", zIndex: 10 },
+  brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: "#31B7FF", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }], shadowColor: "#31B7FF", shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
+  brandBall: { color: "#FFF4D6", fontSize: 37, fontWeight: "900", transform: [{ rotate: "12deg" }] },
+  kicker: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 2.8, marginTop: 22 },
+  title: { color: "#FFF4D6", fontSize: 52, lineHeight: 48, fontWeight: "900", letterSpacing: -1.5, textAlign: "center", marginTop: 10 },
+  subtitle: { color: "#A8B2D8", fontSize: 14, lineHeight: 20, textAlign: "center", marginTop: 12 },
+  titleCard: { width: "100%", maxWidth: 370, padding: 18, borderRadius: 22, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 25 },
+  cardTitle: { color: "#31B7FF", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
+  cardBody: { color: "#FFF4D6", fontSize: 14, lineHeight: 21, marginTop: 8 },
+  cardStats: { flexDirection: "row", gap: 36, marginTop: 16 },
+  statLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
+  statValue: { color: "#FFE45E", fontSize: 17, fontWeight: "900", marginTop: 3 },
+  primaryButton: { width: "100%", maxWidth: 370, marginTop: 18, borderRadius: 17, backgroundColor: "#FF6B5E", paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: "#FF6B5E", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 8 },
+  primaryButtonPressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
+  primaryButtonText: { color: "#101936", fontSize: 14, fontWeight: "900", letterSpacing: 1.6 },
+  primaryButtonArrow: { color: "#101936", fontSize: 24, fontWeight: "800", lineHeight: 20 },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "#101936D9", alignItems: "center", justifyContent: "center", padding: 28, zIndex: 12 },
+  modalCard: { width: "100%", maxWidth: 370, backgroundColor: "#1B2750", borderRadius: 24, padding: 24, borderWidth: 1, borderColor: "#FFFFFF1C" },
+  modalKicker: { color: "#B8F34A", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
+  modalTitle: { color: "#FFF4D6", fontSize: 34, fontWeight: "900", marginTop: 7 },
+  modalBody: { color: "#A8B2D8", fontSize: 14, lineHeight: 21, marginTop: 8 },
+  secondaryButton: { paddingVertical: 15, alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: "#FFFFFF22", marginTop: 10 },
+  secondaryButtonText: { color: "#FFF4D6", fontSize: 12, fontWeight: "900", letterSpacing: 1.4 },
+  gameoverBadge: { alignSelf: "flex-start", backgroundColor: "#FF3B5C22", borderColor: "#FF3B5C88", borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  gameoverBadgeText: { color: "#FF8A9E", fontSize: 10, fontWeight: "900", letterSpacing: 1.5 },
+  resultRow: { flexDirection: "row", gap: 42, marginTop: 20, marginBottom: 2 },
+  resultScore: { color: "#FFE45E", fontSize: 28, fontWeight: "900", marginTop: 3 },
+});

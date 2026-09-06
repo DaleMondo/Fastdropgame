@@ -40,11 +40,19 @@ export type GameState = {
 
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
 export const PLAYER_RADIUS = 15;
-export const LEDGE_HEIGHT = 11;
+export const LEDGE_HEIGHT = 9;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * The physical mapping intentionally feels inverted: tilting right steers left,
+ * and tilting left steers right, matching the requested control direction.
+ */
+export function mapAccelerometerToSteer(x: number) {
+  return clamp(-x * 2.35, -1, 1);
+}
 
 function mulberry32(seed: number) {
   return () => {
@@ -56,15 +64,18 @@ function mulberry32(seed: number) {
 }
 
 function makeLedge(index: number, y: number, width: number, random: () => number, id: number): Ledge {
-  const twoRow = index % 2;
-  const platformWidth = clamp(width * (0.72 + random() * 0.15), 220, Math.max(240, width - 28));
-  const rowJitter = (random() - 0.5) * width * 0.12;
-  const x = twoRow === 0
-    ? clamp(-width * 0.08 + rowJitter, -24, width - platformWidth + 24)
-    : clamp(width - platformWidth + width * 0.08 + rowJitter, -24, width - platformWidth + 24);
-  const gapWidth = clamp(width * (0.14 + random() * 0.05), 48, 78);
-  const innerStart = x + platformWidth * (0.28 + random() * 0.38);
-  const gapStart = clamp(innerStart, x + 40, x + platformWidth - gapWidth - 40);
+  const row = index % 2;
+  const platformWidth = clamp(PLAYER_RADIUS * (3.9 + random() * 0.9), 58, 74);
+  const rowJitter = (random() - 0.5) * 26;
+  const x = row === 0
+    ? clamp(18 + rowJitter, 8, width - platformWidth - 8)
+    : clamp(width - platformWidth - 18 + rowJitter, 8, width - platformWidth - 8);
+  const gapWidth = clamp(18 + random() * 10, 18, 28);
+  const gapStart = clamp(
+    x + platformWidth * (0.32 + random() * 0.28),
+    x + 17,
+    x + platformWidth - gapWidth - 17,
+  );
 
   return {
     id,
@@ -81,20 +92,20 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
   const random = mulberry32(seed);
   const ledges: Ledge[] = [];
   const powerUps: PowerUp[] = [];
-  const spacing = clamp(height * 0.46, 300, 390);
-  let y = Math.max(300, height * 0.4);
+  const spacing = clamp(height * 0.23, 150, 190);
+  let y = Math.max(250, height * 0.34);
   let nextId = 1;
 
-  for (let index = 0; index < 28; index += 1) {
+  for (let index = 0; index < 84; index += 1) {
     const ledge = makeLedge(index, y, width, random, nextId++);
     ledges.push(ledge);
 
-    if (index > 1 && index % 2 === 0) {
-      const powerX = clamp(ledge.gapStart + ledge.gapWidth / 2 + (random() - 0.5) * width * 0.24, 28, width - 28);
-      powerUps.push({ id: nextId++, x: powerX, y: y - spacing * 0.44, taken: false });
+    if (index > 3 && index % 6 === 0) {
+      const powerX = clamp(ledge.x + ledge.width / 2 + (random() - 0.5) * 22, 26, width - 26);
+      powerUps.push({ id: nextId++, x: powerX, y: y - spacing * 0.46, taken: false });
     }
 
-    y += spacing + random() * 74;
+    y += spacing + random() * 42;
   }
 
   return {
@@ -102,9 +113,9 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     cameraY: 0,
     distance: 0,
     score: 0,
-    scrollSpeed: 46,
+    scrollSpeed: 64,
     powerUntil: 0,
-    player: { x: width / 2, y: Math.min(170, height * 0.27), vx: 0, vy: 0, rotation: 0 },
+    player: { x: width / 2, y: Math.min(150, height * 0.25), vx: 0, vy: 0, rotation: 0 },
     ledges,
     powerUps,
     nextId,
@@ -115,19 +126,19 @@ function addMoreWorld(state: GameState, width: number, height: number, randomSee
   const random = mulberry32(randomSeed);
   const ledges = [...state.ledges];
   const powerUps = [...state.powerUps];
-  const spacing = clamp(height * 0.46, 300, 390);
+  const spacing = clamp(height * 0.23, 150, 190);
   let lastY = ledges[ledges.length - 1]?.y ?? state.cameraY + height;
   let nextId = state.nextId;
 
-  while (lastY < state.cameraY + height * 3.8) {
-    lastY += spacing + random() * 74;
+  while (lastY < state.cameraY + height * 4.2) {
+    lastY += spacing + random() * 42;
     const ledge = makeLedge(ledges.length, lastY, width, random, nextId++);
     ledges.push(ledge);
-    if (ledges.length % 2 === 0) {
+    if (ledges.length % 6 === 0) {
       powerUps.push({
         id: nextId++,
-        x: clamp(ledge.gapStart + ledge.gapWidth / 2 + (random() - 0.5) * width * 0.24, 28, width - 28),
-        y: lastY - spacing * 0.44,
+        x: clamp(ledge.x + ledge.width / 2 + (random() - 0.5) * 22, 26, width - 26),
+        y: lastY - spacing * 0.46,
         taken: false,
       });
     }
@@ -142,18 +153,18 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const acceleration = clamp(tilt, -1, 1);
   const boostActive = state.powerUntil > nextElapsed;
   const speedMultiplier = boostActive ? 1.72 : 1;
-  const scrollSpeed = clamp(46 + nextElapsed * 13.5 + state.distance * 0.012, 46, 720);
+  const scrollSpeed = clamp(64 + nextElapsed * 18 + state.distance * 0.014, 64, 900);
   const cameraY = state.cameraY + scrollSpeed * safeDt;
   const previousY = state.player.y;
-  const maxHorizontalSpeed = 620 * speedMultiplier;
-  let vx = state.player.vx + acceleration * 2600 * safeDt * speedMultiplier;
-  vx *= Math.pow(0.88, safeDt * 60);
+  const maxHorizontalSpeed = 720 * speedMultiplier;
+  let vx = state.player.vx + acceleration * 3400 * safeDt * speedMultiplier;
+  vx *= Math.pow(0.9, safeDt * 60);
   vx = clamp(vx, -maxHorizontalSpeed, maxHorizontalSpeed);
   let x = state.player.x + vx * safeDt;
-  const edgePadding = PLAYER_RADIUS + 6;
+  const edgePadding = PLAYER_RADIUS + 5;
   if (x < edgePadding || x > width - edgePadding) {
     x = clamp(x, edgePadding, width - edgePadding);
-    vx *= -0.38;
+    vx *= -0.4;
   }
 
   let y = state.player.y + state.player.vy * safeDt + 0.5 * 1080 * safeDt * safeDt;
@@ -173,11 +184,11 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
 
   const rotation = state.player.rotation + (vx / Math.max(1, PLAYER_RADIUS)) * safeDt * 1.5;
   let score = state.score + safeDt * (1.2 + Math.max(0, height * LOW_ZONE_RATIO - (y - cameraY)) / height);
-  let distance = Math.max(state.distance, cameraY);
+  const distance = Math.max(state.distance, cameraY);
   let powerUntil = state.powerUntil;
   let event: GameEvent = null;
   const powerUps = state.powerUps.map((powerUp) => {
-    if (!powerUp.taken && Math.hypot(x - powerUp.x, y - powerUp.y) < PLAYER_RADIUS + 22) {
+    if (!powerUp.taken && Math.hypot(x - powerUp.x, y - powerUp.y) < PLAYER_RADIUS + 20) {
       powerUntil = Math.max(powerUntil, nextElapsed + 4.2);
       score += 125;
       event = "powerup";

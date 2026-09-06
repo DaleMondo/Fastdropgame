@@ -4,6 +4,7 @@ import {
   createInitialGame,
   getRemainingBoostSeconds,
   isBoostActive,
+  mapAccelerometerToSteer,
   stepGame,
 } from "../lib/game/engine";
 
@@ -16,9 +17,15 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps.length).toBeGreaterThan(2);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThan(0);
-    expect(first.ledges[0].width).toBeGreaterThan(first.ledges[0].gapWidth * 3);
-    expect(first.ledges[1].y - first.ledges[0].y).toBeGreaterThan(250);
+    expect(first.ledges[0].width).toBeGreaterThan(first.ledges[0].gapWidth * 2);
+    expect(first.ledges[0].width).toBeLessThan(80);
+    expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(240);
     expect(first.ledges[0].x).not.toBe(first.ledges[1].x);
+  });
+
+  it("reverses tilt direction as requested", () => {
+    expect(mapAccelerometerToSteer(0.5)).toBeLessThan(0);
+    expect(mapAccelerometerToSteer(-0.5)).toBeGreaterThan(0);
   });
 
   it("accelerates the scroll as a run continues", () => {

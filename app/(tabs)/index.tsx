@@ -33,6 +33,7 @@ import {
   getRemainingBoostSeconds,
   isBoostActive,
   isInLowZone,
+  mapAccelerometerToSteer,
   LEDGE_HEIGHT,
   PLAYER_RADIUS,
   type GameState,
@@ -175,7 +176,7 @@ export default function HomeScreen() {
         }
         Accelerometer.setUpdateInterval(80);
         subscription = Accelerometer.addListener(({ x }) => {
-          const nextTilt = Math.max(-1, Math.min(1, x * 2.35));
+          const nextTilt = mapAccelerometerToSteer(x);
           tiltRef.current = nextTilt;
           setTiltLevel(nextTilt);
         });

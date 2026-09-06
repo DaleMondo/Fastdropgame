@@ -17,3 +17,9 @@
 - [x] Remove visible directional buttons and make tilt the primary control presentation
 - [x] Increase horizontal acceleration, top speed, and scroll-speed ramp
 - [x] Re-run tests, TypeScript, lint, Expo export, and save a refined checkpoint
+
+- [x] Increase ledge count substantially and tighten vertical spacing for a dense continuous course
+- [x] Resize ledges to only slightly exceed the football width while keeping narrow gaps
+- [x] Reverse accelerometer mapping so right tilt moves left and left tilt moves right
+- [x] Add regression tests for dense geometry and reversed tilt direction
+- [x] Re-run validation and save the denser refined checkpoint

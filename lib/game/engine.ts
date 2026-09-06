@@ -68,7 +68,7 @@ export function getLevelForDistance(distance: number) {
 
 export function getLevelScrollSpeed(level: number) {
   const normalized = clamp(level, 1, MAX_LEVEL) - 1;
-  return 30 + (normalized / (MAX_LEVEL - 1)) * 870;
+  return 24 + (normalized / (MAX_LEVEL - 1)) * 696;
 }
 
 /** Backwards-compatible helper for callers that treat elapsed distance as progress. */
@@ -291,7 +291,7 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   }
 
   const rotation = state.player.rotation + (vx / Math.max(1, PLAYER_RADIUS)) * safeDt * 1.5;
-  let score = state.score + safeDt * (1.2 + Math.max(0, height * LOW_ZONE_RATIO - (y - cameraY)) / height);
+  let score = state.score + safeDt * 2;
   const distance = Math.max(state.distance, cameraY);
   let powerUntil = state.powerUntil;
   let event: GameEvent = null;

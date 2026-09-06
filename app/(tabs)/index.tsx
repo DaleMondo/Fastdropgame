@@ -27,6 +27,7 @@ import Svg, {
 } from "react-native-svg";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { BALL_CATALOG, getBallSkin, purchaseBall, type BallSkin } from "@/lib/game/shop";
 import {
   DANGER_RATIO,
   formatScore,
@@ -42,10 +43,14 @@ import {
 } from "@/lib/game/engine";
 
 const BEST_SCORE_KEY = "ledge-drop-best-score";
+const POINTS_BANK_KEY = "ledge-drop-points-bank";
+const OWNED_BALLS_KEY = "ledge-drop-owned-balls";
+const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
+
 type Phase = "title" | "playing" | "paused" | "gameover";
 type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 
-function Football({ x, y, rotation, boost, radius }: { x: number; y: number; rotation: number; boost: boolean; radius: number }) {
+function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: number; rotation: number; boost: boolean; radius: number; skin: BallSkin }) {
   const scale = radius / PLAYER_RADIUS;
   return (
     <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scale})`}>
@@ -57,18 +62,18 @@ function Football({ x, y, rotation, boost, radius }: { x: number; y: number; rot
         </G>
       ) : null}
       <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
-      <Circle r={PLAYER_RADIUS} fill="#8D3D1F" stroke="#FFF4D6" strokeWidth={2.5} />
-      <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill="#D86B2F" />
-      <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke="#FFF4D6" strokeWidth={2.2} strokeLinecap="round" />
-      <Path d="M-3-13 L2 2" fill="none" stroke="#FFF4D6" strokeWidth={2.5} strokeLinecap="round" />
-      <Line x1={-6} y1={-10} x2={0} y2={-11} stroke="#FFF4D6" strokeWidth={1.8} strokeLinecap="round" />
-      <Line x1={-5} y1={-6} x2={1} y2={-7} stroke="#FFF4D6" strokeWidth={1.8} strokeLinecap="round" />
-      <Circle cx={-6} cy={-10} r={2.5} fill="#F6A35D" opacity={0.75} />
+      <Circle r={PLAYER_RADIUS} fill={skin.outer} stroke={skin.accent} strokeWidth={2.5} />
+      <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill={skin.inner} />
+      <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke={skin.accent} strokeWidth={2.2} strokeLinecap="round" />
+      <Path d="M-3-13 L2 2" fill="none" stroke={skin.accent} strokeWidth={2.5} strokeLinecap="round" />
+      <Line x1={-6} y1={-10} x2={0} y2={-11} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
+      <Line x1={-5} y1={-6} x2={1} y2={-7} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={-6} cy={-10} r={2.5} fill={skin.accent} opacity={0.75} />
     </G>
   );
 }
 
-function Playfield({ game, width, height }: { game: GameState; width: number; height: number }) {
+function Playfield({ game, width, height, skin }: { game: GameState; width: number; height: number; skin: BallSkin }) {
   const dangerY = height * DANGER_RATIO;
   const lowY = height * 0.72;
   const visibleLedges = game.ledges.filter((ledge) => {
@@ -143,7 +148,7 @@ function Playfield({ game, width, height }: { game: GameState; width: number; he
           </G>
         );
       })}
-      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} radius={game.player.radius} />
+      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} radius={game.player.radius} skin={skin} />
     </Svg>
   );
 }
@@ -167,6 +172,10 @@ export default function HomeScreen() {
   const [phase, setPhase] = useState<Phase>("title");
   const [game, setGame] = useState<GameState | null>(null);
   const [bestScore, setBestScore] = useState(0);
+  const [bankPoints, setBankPoints] = useState(0);
+  const [ownedBallIds, setOwnedBallIds] = useState<string[]>(["classic"]);
+  const [selectedBallId, setSelectedBallId] = useState("classic");
+  const [shopNotice, setShopNotice] = useState("");
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>(Platform.OS === "web" ? "android-only" : "checking");
   const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
@@ -174,8 +183,24 @@ export default function HomeScreen() {
 
   useEffect(() => {
     mountedRef.current = true;
-    AsyncStorage.getItem(BEST_SCORE_KEY).then((value) => {
-      if (value && mountedRef.current) setBestScore(Number(value));
+    Promise.all([
+      AsyncStorage.getItem(BEST_SCORE_KEY),
+      AsyncStorage.getItem(POINTS_BANK_KEY),
+      AsyncStorage.getItem(OWNED_BALLS_KEY),
+      AsyncStorage.getItem(SELECTED_BALL_KEY),
+    ]).then(([bestValue, pointsValue, ownedValue, selectedValue]) => {
+      if (!mountedRef.current) return;
+      if (bestValue) setBestScore(Number(bestValue));
+      if (pointsValue) setBankPoints(Number(pointsValue));
+      if (ownedValue) {
+        try {
+          const parsed = JSON.parse(ownedValue);
+          if (Array.isArray(parsed) && parsed.includes("classic")) setOwnedBallIds(parsed);
+        } catch {
+          // Keep the default classic ball when stored data is invalid.
+        }
+      }
+      if (selectedValue) setSelectedBallId(selectedValue);
     });
     return () => {
       mountedRef.current = false;
@@ -245,10 +270,40 @@ export default function HomeScreen() {
 
   const endRun = useCallback((score: number) => {
     saveBest(score);
+    const earned = Math.max(0, Math.floor(score));
+    setBankPoints((previous) => {
+      const next = previous + earned;
+      AsyncStorage.setItem(POINTS_BANK_KEY, String(next)).catch(() => undefined);
+      return next;
+    });
     setPhase("gameover");
     setNotice("The ball reached the danger line.");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
   }, [saveBest]);
+
+  const handleBallShopPress = useCallback((ball: BallSkin) => {
+    if (ownedBallIds.includes(ball.id)) {
+      setSelectedBallId(ball.id);
+      AsyncStorage.setItem(SELECTED_BALL_KEY, ball.id).catch(() => undefined);
+      setShopNotice(`${ball.name.toUpperCase()} SELECTED`);
+      return;
+    }
+
+    if (bankPoints < ball.price) {
+      setShopNotice(`NEED ${ball.price - bankPoints} MORE POINTS`);
+      return;
+    }
+
+    const purchase = purchaseBall(bankPoints, ownedBallIds, ball.id);
+    if (!purchase.success) return;
+    setOwnedBallIds(purchase.ownedBallIds);
+    setBankPoints(purchase.points);
+    setSelectedBallId(ball.id);
+    AsyncStorage.setItem(POINTS_BANK_KEY, String(purchase.points)).catch(() => undefined);
+    AsyncStorage.setItem(OWNED_BALLS_KEY, JSON.stringify(purchase.ownedBallIds)).catch(() => undefined);
+    AsyncStorage.setItem(SELECTED_BALL_KEY, ball.id).catch(() => undefined);
+    setShopNotice(`${ball.name.toUpperCase()} UNLOCKED`);
+  }, [bankPoints, ownedBallIds]);
 
   useEffect(() => {
     if (phase !== "playing") {
@@ -302,7 +357,7 @@ export default function HomeScreen() {
   return (
     <ScreenContainer edges={["top", "bottom", "left", "right"]} containerClassName="bg-[#101936]" safeAreaClassName="bg-[#101936]">
       <View style={styles.root} onLayout={onLayout}>
-        {currentGame ? <Playfield game={currentGame} width={playfield.width} height={playfield.height} /> : null}
+        {currentGame ? <Playfield game={currentGame} width={playfield.width} height={playfield.height} skin={getBallSkin(selectedBallId)} /> : null}
 
         {isLive ? (
           <View style={[styles.hud, { pointerEvents: "box-none" }]}>
@@ -362,6 +417,28 @@ export default function HomeScreen() {
                 <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
               </View>
             </View>
+            <View style={styles.shopCard}>
+              <View style={styles.shopHeader}>
+                <Text style={styles.cardTitle}>BALL SHOP</Text>
+                <Text style={styles.bankValue}>{bankPoints} PTS</Text>
+              </View>
+              <View style={styles.shopGrid}>
+                {BALL_CATALOG.map((ball) => {
+                  const owned = ownedBallIds.includes(ball.id);
+                  const selected = selectedBallId === ball.id;
+                  return (
+                    <Pressable key={ball.id} onPress={() => handleBallShopPress(ball)} style={({ pressed }) => [styles.shopItem, selected && styles.shopItemSelected, pressed && styles.shopItemPressed]}>
+                      <View style={[styles.shopBall, { backgroundColor: ball.outer, borderColor: ball.accent }]}>
+                        <View style={[styles.shopBallInner, { backgroundColor: ball.inner }]} />
+                      </View>
+                      <Text style={styles.shopName}>{ball.name}</Text>
+                      <Text style={[styles.shopPrice, selected && styles.shopPriceSelected]}>{selected ? "SELECTED" : owned ? "USE" : `${ball.price} PTS`}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {shopNotice ? <Text style={styles.shopNotice}>{shopNotice}</Text> : null}
+            </View>
             <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
               <Text style={styles.primaryButtonText}>PLAY NOW</Text>
               <Text style={styles.primaryButtonArrow}>→</Text>
@@ -395,10 +472,14 @@ export default function HomeScreen() {
               <View style={styles.resultRow}>
                 <View><Text style={styles.statLabel}>SCORE</Text><Text style={styles.resultScore}>{formatScore(game?.score ?? 0)}</Text></View>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.resultScore}>{formatScore(bestScore)}</Text></View>
+                <View><Text style={styles.statLabel}>BANK</Text><Text style={styles.resultScore}>{bankPoints}</Text></View>
               </View>
               <Pressable onPress={startRun} style={styles.primaryButton}>
                 <Text style={styles.primaryButtonText}>DROP AGAIN</Text>
                 <Text style={styles.primaryButtonArrow}>↻</Text>
+              </Pressable>
+              <Pressable onPress={() => { setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>OPEN BALL SHOP</Text>
               </Pressable>
             </View>
           </View>
@@ -441,6 +522,19 @@ const styles = StyleSheet.create({
   cardTitle: { color: "#31B7FF", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
   cardBody: { color: "#FFF4D6", fontSize: 14, lineHeight: 21, marginTop: 8 },
   cardStats: { flexDirection: "row", gap: 36, marginTop: 16 },
+  shopCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12 },
+  shopHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  bankValue: { color: "#FFE45E", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
+  shopGrid: { flexDirection: "row", gap: 8, marginTop: 10 },
+  shopItem: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "#FFFFFF12" },
+  shopItemSelected: { borderColor: "#B8F34A88", backgroundColor: "#B8F34A12" },
+  shopItemPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
+  shopBall: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  shopBallInner: { width: 21, height: 21, borderRadius: 11 },
+  shopName: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", marginTop: 5 },
+  shopPrice: { color: "#A8B2D8", fontSize: 8, fontWeight: "900", letterSpacing: 0.8, marginTop: 3 },
+  shopPriceSelected: { color: "#B8F34A" },
+  shopNotice: { color: "#FF9A8D", fontSize: 9, fontWeight: "900", letterSpacing: 1, textAlign: "center", marginTop: 8 },
   statLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
   statValue: { color: "#FFE45E", fontSize: 17, fontWeight: "900", marginTop: 3 },
   primaryButton: { width: "100%", maxWidth: 370, marginTop: 18, borderRadius: 17, backgroundColor: "#FF6B5E", paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: "#FF6B5E", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 8 },

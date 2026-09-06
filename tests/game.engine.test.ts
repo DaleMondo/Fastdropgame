@@ -30,7 +30,7 @@ describe("Ledge Drop game engine", () => {
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(42);
     expect(first.scrollSpeed).toBe(getBaseScrollSpeed(0));
-    expect(first.scrollSpeed).toBeLessThan(48);
+    expect(first.scrollSpeed).toBeLessThan(40);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(OPENING_LEDGE_COUNT);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT).every((ledge) => ledge.x === 0 && ledge.width === 360)).toBe(true);
     expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(70);
@@ -73,6 +73,7 @@ describe("Ledge Drop game engine", () => {
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
     expect(later.ledges[0].color).toBe(getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length]);
     expect(later.score).toBeGreaterThan(early.score);
+    expect(early.score).toBeCloseTo(0.1, 1);
   });
 
   it("collects speed power-ups and exposes the temporary boost timer", () => {

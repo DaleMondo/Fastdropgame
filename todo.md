@@ -67,3 +67,11 @@
 - [x] Reduce both pickup types to appear every 10 falls
 - [x] Add regression coverage for monotonic speed, level progression, and pickup cadence
 - [x] Re-run validation and save the one-way difficulty checkpoint
+
+- [x] Slow the level 1–100 screen-speed curve slightly without changing its one-way progression
+- [x] Award 2 persistent points per second survived on every run
+- [x] Persist the accumulated point balance locally between games and app launches
+- [x] Add a shop with a basic ball plus unlockable 500-point and 1,000-point balls
+- [x] Allow purchased balls to be selected for future runs
+- [x] Add regression coverage for scoring, persistence, purchase, and selection
+- [x] Re-run validation and save the points-and-shop checkpoint

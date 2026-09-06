@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   createInitialGame,
+  getBaseScrollSpeed,
   getRemainingBoostSeconds,
+  getScrollStage,
+  getStagePalette,
   OPENING_LEDGE_COUNT,
   isBoostActive,
   mapAccelerometerToSteer,
@@ -19,7 +22,9 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps[0].x).toBeCloseTo(first.ledges[4].gapStart + first.ledges[4].gapWidth / 2, 0);
     expect(first.powerUps[1].x).toBeCloseTo(first.ledges[9].gapStart + first.ledges[9].gapWidth / 2, 0);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
-    expect(first.ledges[0].gapWidth).toBeGreaterThan(0);
+    expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(38);
+    expect(first.scrollSpeed).toBe(getBaseScrollSpeed(0));
+    expect(first.scrollSpeed).toBeLessThan(48);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(OPENING_LEDGE_COUNT);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT).every((ledge) => ledge.x === 0 && ledge.width === 360)).toBe(true);
     expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(70);
@@ -50,9 +55,13 @@ describe("Ledge Drop game engine", () => {
   it("accelerates the scroll as a run continues", () => {
     const initial = createInitialGame(360, 720, 5);
     const early = stepGame(initial, 0, 0.2, 360, 720).state;
-    const later = stepGame({ ...early, elapsed: 12, distance: 1400 }, 0, 0.2, 360, 720).state;
+    const later = stepGame({ ...early, elapsed: 32, distance: 1400 }, 0, 0.2, 360, 720).state;
 
+    expect(getScrollStage(29.99)).toBe(0);
+    expect(getScrollStage(30)).toBe(1);
+    expect(later.stage).toBe(1);
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
+    expect(later.ledges[0].color).toBe(getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length]);
     expect(later.score).toBeGreaterThan(early.score);
   });
 

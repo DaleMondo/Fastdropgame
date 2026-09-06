@@ -46,3 +46,9 @@
 - [x] Add a visible flame trail and glow while the speed boost is active
 - [x] Add regression coverage for the new opening count and power-up cadence
 - [x] Re-run validation and save the balance update checkpoint
+
+- [x] Start the screen movement at a slower opening speed
+- [x] Increase screen speed at each 30-second stage and change ledge colors by stage
+- [x] Widen all ledge gaps slightly while keeping the zig-zag course challenging
+- [x] Add regression coverage for stage timing, speed progression, palette changes, and gap width
+- [x] Re-run validation and save the pacing update checkpoint

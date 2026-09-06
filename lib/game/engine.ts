@@ -36,15 +36,39 @@ export type GameState = {
   ledges: Ledge[];
   powerUps: PowerUp[];
   nextId: number;
+  stage: number;
 };
 
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
+export const STAGE_DURATION_SECONDS = 30;
+export const STAGE_SCROLL_SPEEDS = [30, 48, 72, 108, 156, 220, 306, 428, 600, 800, 900] as const;
+export const STAGE_PALETTES = [
+  ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"],
+  ["#5BE7FF", "#FF8A65", "#D8FF62", "#B08CFF"],
+  ["#45F0C3", "#FF4D9D", "#FFD166", "#6C63FF"],
+  ["#FFDB4D", "#FF7A45", "#6FE7FF", "#C084FC"],
+  ["#FF4D6D", "#FF9F1C", "#2EC4B6", "#4361EE"],
+  ["#F72585", "#4CC9F0", "#F9C74F", "#90BE6D"],
+] as const;
 export const PLAYER_RADIUS = 15;
 export const LEDGE_HEIGHT = 9;
 export const OPENING_LEDGE_COUNT = 7;
 export const REMOVED_OPENING_LEDGE_COUNT = 3;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
+
+export function getScrollStage(elapsed: number) {
+  return Math.max(0, Math.floor(Math.max(0, elapsed) / STAGE_DURATION_SECONDS));
+}
+
+export function getBaseScrollSpeed(elapsed: number) {
+  const stage = getScrollStage(elapsed);
+  return STAGE_SCROLL_SPEEDS[Math.min(stage, STAGE_SCROLL_SPEEDS.length - 1)];
+}
+
+export function getStagePalette(stage: number) {
+  return STAGE_PALETTES[Math.max(0, stage) % STAGE_PALETTES.length];
+}
 
 const OPENING_HOLE_POSITIONS = [0.78, 0.22, 0.70, 0.30, 0.84, 0.16, 0.64, 0.36, 0.76, 0.24];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -106,7 +130,7 @@ function makeLedge(
   preferredSide: number,
   openingPosition: number | null = null,
 ): Ledge {
-  const gapWidth = clamp(PLAYER_RADIUS * 2.15 + random() * 5, 32, 38);
+  const gapWidth = clamp(PLAYER_RADIUS * 2.55 + random() * 5, 38, 46);
   const gapStart = openingPosition === null
     ? chooseGapStart(width, gapWidth, random, previousGapCenter, preferredSide)
     : chooseOpeningGapStart(width, gapWidth, openingPosition, random);
@@ -171,8 +195,9 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     cameraY: 0,
     distance: 0,
     score: 0,
-    scrollSpeed: 64,
+    scrollSpeed: getBaseScrollSpeed(0),
     powerUntil: 0,
+    stage: 0,
     player: { x: width / 2, y: Math.min(150, height * 0.25), vx: 0, vy: 0, rotation: 0 },
     ledges,
     powerUps,
@@ -215,7 +240,8 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const acceleration = clamp(tilt, -1, 1);
   const boostActive = state.powerUntil > nextElapsed;
   const speedMultiplier = boostActive ? 1.72 : 1;
-  const scrollSpeed = clamp(64 + nextElapsed * 18 + state.distance * 0.014, 64, 900);
+  const stage = getScrollStage(nextElapsed);
+  const scrollSpeed = Math.min(900, getBaseScrollSpeed(nextElapsed) * speedMultiplier);
   const cameraY = state.cameraY + scrollSpeed * safeDt;
   const previousY = state.player.y;
   const maxHorizontalSpeed = 720 * speedMultiplier;
@@ -269,8 +295,17 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
     powerUntil,
     powerUps,
     player: { x, y, vx, vy, rotation },
+    stage,
   };
-  const nextState = addMoreWorld(nextBase, width, height, Math.floor(nextElapsed * 1000) + state.nextId * 17);
+  const expandedState = addMoreWorld(nextBase, width, height, Math.floor(nextElapsed * 1000) + state.nextId * 17);
+  const stagePalette = getStagePalette(stage);
+  const nextState = {
+    ...expandedState,
+    ledges: expandedState.ledges.map((ledge) => ({
+      ...ledge,
+      color: stagePalette[ledge.id % stagePalette.length],
+    })),
+  };
   const screenY = y - cameraY;
   const dangerY = height * DANGER_RATIO;
   if (screenY < dangerY) {

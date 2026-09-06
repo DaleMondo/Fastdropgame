@@ -11,3 +11,9 @@
 - [x] Implement start, pause, restart, and game-over flows
 - [x] Add local best-score persistence for the current app
 - [x] Validate TypeScript, lint, tests, and the rendered mobile preview
+
+- [x] Refine football size, ledge thickness, ledge length, and vertical spacing for a faster, more realistic descent
+- [x] Generate staggered two-column ledges with non-linear horizontal placement
+- [x] Remove visible directional buttons and make tilt the primary control presentation
+- [x] Increase horizontal acceleration, top speed, and scroll-speed ramp
+- [x] Re-run tests, TypeScript, lint, Expo export, and save a refined checkpoint

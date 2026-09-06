@@ -33,6 +33,7 @@ import {
   getRemainingBoostSeconds,
   isBoostActive,
   isInLowZone,
+  LEDGE_HEIGHT,
   PLAYER_RADIUS,
   type GameState,
   createInitialGame,
@@ -45,15 +46,15 @@ type Phase = "title" | "playing" | "paused" | "gameover";
 function Football({ x, y, rotation, boost }: { x: number; y: number; rotation: number; boost: boolean }) {
   return (
     <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI})`}>
-      {boost ? <Circle r={31} fill="#FFE45E" opacity={0.24} /> : null}
-      <Ellipse cx={3} cy={26} rx={25} ry={8} fill="#070D25" opacity={0.4} />
+      {boost ? <Circle r={24} fill="#FFE45E" opacity={0.24} /> : null}
+      <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
       <Circle r={PLAYER_RADIUS} fill="#8D3D1F" stroke="#FFF4D6" strokeWidth={2.5} />
-      <Path d="M-20-7 Q0-27 20-7 Q9 4 0 20 Q-12 5-20-7Z" fill="#D86B2F" />
-      <Path d="M-17-8 Q-4-18 16-10" fill="none" stroke="#FFF4D6" strokeWidth={3} strokeLinecap="round" />
-      <Path d="M-4-18 L3 2" fill="none" stroke="#FFF4D6" strokeWidth={3.5} strokeLinecap="round" />
-      <Line x1={-8} y1={-13} x2={0} y2={-15} stroke="#FFF4D6" strokeWidth={2.4} strokeLinecap="round" />
-      <Line x1={-7} y1={-8} x2={1} y2={-10} stroke="#FFF4D6" strokeWidth={2.4} strokeLinecap="round" />
-      <Circle cx={-8} cy={-14} r={3.5} fill="#F6A35D" opacity={0.75} />
+      <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill="#D86B2F" />
+      <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke="#FFF4D6" strokeWidth={2.2} strokeLinecap="round" />
+      <Path d="M-3-13 L2 2" fill="none" stroke="#FFF4D6" strokeWidth={2.5} strokeLinecap="round" />
+      <Line x1={-6} y1={-10} x2={0} y2={-11} stroke="#FFF4D6" strokeWidth={1.8} strokeLinecap="round" />
+      <Line x1={-5} y1={-6} x2={1} y2={-7} stroke="#FFF4D6" strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={-6} cy={-10} r={2.5} fill="#F6A35D" opacity={0.75} />
     </G>
   );
 }
@@ -100,13 +101,15 @@ function Playfield({ game, width, height }: { game: GameState; width: number; he
       {visibleLedges.map((ledge) => {
         const y = ledge.y - game.cameraY;
         const holeEnd = ledge.gapStart + ledge.gapWidth;
+        const leftWidth = Math.max(0, ledge.gapStart - ledge.x);
+        const rightWidth = Math.max(0, ledge.x + ledge.width - holeEnd);
         return (
           <G key={ledge.id}>
-            <Rect x={ledge.gapStart - 7} y={y + 8} width={ledge.gapWidth + 14} height={18} rx={9} fill="#070D25" opacity={0.3} />
-            <Rect x={0} y={y} width={Math.max(0, ledge.gapStart)} height={18} rx={9} fill={ledge.color} />
-            <Rect x={holeEnd} y={y} width={Math.max(0, width - holeEnd)} height={18} rx={9} fill={ledge.color} />
-            <Rect x={0} y={y} width={Math.max(0, ledge.gapStart)} height={7} rx={4} fill="url(#ledge)" opacity={0.65} />
-            <Rect x={holeEnd} y={y} width={Math.max(0, width - holeEnd)} height={7} rx={4} fill="url(#ledge)" opacity={0.65} />
+            <Rect x={ledge.x - 5} y={y + 6} width={ledge.width + 10} height={LEDGE_HEIGHT + 8} rx={6} fill="#070D25" opacity={0.36} />
+            <Rect x={ledge.x} y={y} width={leftWidth} height={LEDGE_HEIGHT} rx={5} fill={ledge.color} />
+            <Rect x={holeEnd} y={y} width={rightWidth} height={LEDGE_HEIGHT} rx={5} fill={ledge.color} />
+            <Rect x={ledge.x} y={y} width={leftWidth} height={4} rx={2} fill="url(#ledge)" opacity={0.72} />
+            <Rect x={holeEnd} y={y} width={rightWidth} height={4} rx={2} fill="url(#ledge)" opacity={0.72} />
           </G>
         );
       })}
@@ -140,12 +143,12 @@ export default function HomeScreen() {
   const frameRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number | null>(null);
   const tiltRef = useRef(0);
-  const fallbackTiltRef = useRef(0);
   const mountedRef = useRef(true);
   const [phase, setPhase] = useState<Phase>("title");
   const [game, setGame] = useState<GameState | null>(null);
   const [bestScore, setBestScore] = useState(0);
   const [sensorReady, setSensorReady] = useState(false);
+  const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
   const [notice, setNotice] = useState("");
 
@@ -172,7 +175,9 @@ export default function HomeScreen() {
         }
         Accelerometer.setUpdateInterval(80);
         subscription = Accelerometer.addListener(({ x }) => {
-          tiltRef.current = Math.max(-1, Math.min(1, x * 1.8));
+          const nextTilt = Math.max(-1, Math.min(1, x * 2.35));
+          tiltRef.current = nextTilt;
+          setTiltLevel(nextTilt);
         });
         if (mountedRef.current) setSensorReady(true);
       } catch {
@@ -194,6 +199,8 @@ export default function HomeScreen() {
 
   const startRun = useCallback(() => {
     const nextGame = createInitialGame(playfield.width, playfield.height);
+    tiltRef.current = 0;
+    setTiltLevel(0);
     gameRef.current = nextGame;
     setGame(nextGame);
     setNotice("");
@@ -221,7 +228,7 @@ export default function HomeScreen() {
       lastFrameRef.current = timestamp;
       const current = gameRef.current;
       if (current) {
-        const tilt = fallbackTiltRef.current || tiltRef.current;
+        const tilt = tiltRef.current;
         const result = stepGame(current, tilt, dt, playfield.width, playfield.height);
         gameRef.current = result.state;
         setGame(result.state);
@@ -249,14 +256,6 @@ export default function HomeScreen() {
     if (width > 0 && height > 0 && (width !== playfield.width || height !== playfield.height)) {
       setPlayfield({ width, height });
     }
-  };
-
-  const pressTilt = (direction: number) => {
-    fallbackTiltRef.current = direction;
-  };
-
-  const releaseTilt = () => {
-    fallbackTiltRef.current = 0;
   };
 
   const currentGame = game ?? (phase === "title" ? createInitialGame(playfield.width, playfield.height, 7) : null);
@@ -297,24 +296,13 @@ export default function HomeScreen() {
         ) : null}
 
         {isLive ? (
-          <View style={[styles.controlDock, { pointerEvents: "box-none" }]}>
-            <Pressable
-              accessibilityLabel="Roll left"
-              onPressIn={() => pressTilt(-0.85)}
-              onPressOut={releaseTilt}
-              style={({ pressed }) => [styles.controlButton, pressed && styles.controlButtonPressed]}
-            >
-              <Text style={styles.controlText}>‹</Text>
-            </Pressable>
-            <Text style={styles.sensorHint}>{sensorReady ? "TILT TO ROLL" : "TILT OR TAP"}</Text>
-            <Pressable
-              accessibilityLabel="Roll right"
-              onPressIn={() => pressTilt(0.85)}
-              onPressOut={releaseTilt}
-              style={({ pressed }) => [styles.controlButton, pressed && styles.controlButtonPressed]}
-            >
-              <Text style={styles.controlText}>›</Text>
-            </Pressable>
+          <View style={[styles.controlDock, { pointerEvents: "none" }]}>
+            <View style={styles.tiltStatus}>
+              <Text style={styles.sensorHint}>{sensorReady ? "TILT TO STEER" : "MOTION SENSOR UNAVAILABLE"}</Text>
+              <View style={styles.tiltTrack}>
+                <View style={[styles.tiltCenter, { left: `${50 + tiltLevel * 42}%` }]} />
+              </View>
+            </View>
           </View>
         ) : null}
 
@@ -331,7 +319,7 @@ export default function HomeScreen() {
               <Text style={styles.cardBody}>Tilt left and right to steer the football. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
               <View style={styles.cardStats}>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
-                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorReady ? "TILT" : "TAP"}</Text></View>
+                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorReady ? "TILT" : "CHECK"}</Text></View>
               </View>
             </View>
             <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
@@ -398,11 +386,11 @@ const styles = StyleSheet.create({
   boostText: { color: "#FFE45E", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
   notice: { position: "absolute", top: "39%", alignSelf: "center", backgroundColor: "#FFE45E", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, zIndex: 8, transform: [{ rotate: "-4deg" }] },
   noticeText: { color: "#101936", fontWeight: "900", fontSize: 13, letterSpacing: 1.4 },
-  controlDock: { position: "absolute", left: 20, right: 20, bottom: 22, flexDirection: "row", justifyContent: "space-between", alignItems: "center", zIndex: 7 },
-  controlButton: { width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", backgroundColor: "#101936E6", borderWidth: 1, borderColor: "#FFFFFF44" },
-  controlButtonPressed: { backgroundColor: "#31B7FFAA", transform: [{ scale: 0.96 }] },
-  controlText: { color: "#FFF4D6", fontSize: 42, lineHeight: 44, fontWeight: "300", marginTop: -4 },
-  sensorHint: { color: "#A8B2D8", fontSize: 10, fontWeight: "800", letterSpacing: 1.4 },
+  controlDock: { position: "absolute", left: 20, right: 20, bottom: 22, alignItems: "center", zIndex: 7 },
+  tiltStatus: { alignItems: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: "#101936CC", borderWidth: 1, borderColor: "#FFFFFF22" },
+  tiltTrack: { position: "relative", width: 160, height: 4, borderRadius: 2, backgroundColor: "#A8B2D855", marginTop: 8 },
+  tiltCenter: { position: "absolute", left: 75, top: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: "#31B7FF", shadowColor: "#31B7FF", shadowOpacity: 0.8, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
+  sensorHint: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", letterSpacing: 1.4 },
   overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, backgroundColor: "#101936E8", zIndex: 10 },
   brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: "#31B7FF", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }], shadowColor: "#31B7FF", shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
   brandBall: { color: "#FFF4D6", fontSize: 37, fontWeight: "900", transform: [{ rotate: "12deg" }] },

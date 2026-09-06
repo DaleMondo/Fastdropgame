@@ -45,9 +45,10 @@ const BEST_SCORE_KEY = "ledge-drop-best-score";
 type Phase = "title" | "playing" | "paused" | "gameover";
 type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 
-function Football({ x, y, rotation, boost }: { x: number; y: number; rotation: number; boost: boolean }) {
+function Football({ x, y, rotation, boost, radius }: { x: number; y: number; rotation: number; boost: boolean; radius: number }) {
+  const scale = radius / PLAYER_RADIUS;
   return (
-    <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI})`}>
+    <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scale})`}>
       {boost ? (
         <G>
           <Circle r={29} fill="#FF6B5E" opacity={0.18} />
@@ -123,15 +124,26 @@ function Playfield({ game, width, height }: { game: GameState; width: number; he
       })}
       {visiblePowerUps.map((powerUp) => {
         const y = powerUp.y - game.cameraY;
+        const isClear = powerUp.kind === "clear";
+        const color = isClear ? "#D48CFF" : "#FFE45E";
         return (
           <G key={powerUp.id}>
-            <Circle cx={powerUp.x} cy={y} r={25} fill="#FFE45E" opacity={0.14} />
-            <Circle cx={powerUp.x} cy={y} r={17} fill="#FFE45E" stroke="#FFF4D6" strokeWidth={2} />
-            <Path d={`M${powerUp.x + 4} ${y - 12} L${powerUp.x - 5} ${y - 1} L${powerUp.x + 1} ${y - 1} L${powerUp.x - 5} ${y + 12} L${powerUp.x + 10} ${y - 5} L${powerUp.x + 4} ${y - 5}Z`} fill="#9A6511" />
+            <Circle cx={powerUp.x} cy={y} r={27} fill={color} opacity={0.16} />
+            <Circle cx={powerUp.x} cy={y} r={18} fill={color} stroke="#FFF4D6" strokeWidth={2} />
+            {isClear ? (
+              <G>
+                <Line x1={powerUp.x - 10} y1={y - 8} x2={powerUp.x + 10} y2={y - 8} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
+                <Line x1={powerUp.x - 10} y1={y} x2={powerUp.x + 10} y2={y} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
+                <Line x1={powerUp.x - 10} y1={y + 8} x2={powerUp.x + 10} y2={y + 8} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
+                <Path d={`M${powerUp.x - 11} ${y + 12} L${powerUp.x + 11} ${y - 12}`} stroke="#FFF4D6" strokeWidth={3} strokeLinecap="round" />
+              </G>
+            ) : (
+              <Path d={`M${powerUp.x + 4} ${y - 12} L${powerUp.x - 5} ${y - 1} L${powerUp.x + 1} ${y - 1} L${powerUp.x - 5} ${y + 12} L${powerUp.x + 10} ${y - 5} L${powerUp.x + 4} ${y - 5}Z`} fill="#9A6511" />
+            )}
           </G>
         );
       })}
-      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} />
+      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} radius={game.player.radius} />
     </Svg>
   );
 }
@@ -256,8 +268,11 @@ export default function HomeScreen() {
         gameRef.current = result.state;
         setGame(result.state);
         if (result.event === "powerup") {
-          setNotice("SPEED UP!");
+          setNotice("SMALL + FAST!");
           if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+        } else if (result.event === "clear") {
+          setNotice("FOUR LEDGES CLEARED!");
+          if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         } else if (result.event === "gameover") {
           endRun(result.state.score);
           return;

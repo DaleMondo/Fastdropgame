@@ -1,4 +1,5 @@
-export type GameEvent = "powerup" | "gameover" | null;
+export type GameEvent = "powerup" | "clear" | "gameover" | null;
+export type PowerUpKind = "speed" | "clear";
 
 export type Ledge = {
   id: number;
@@ -14,6 +15,7 @@ export type PowerUp = {
   id: number;
   x: number;
   y: number;
+  kind: PowerUpKind;
   taken: boolean;
 };
 
@@ -23,6 +25,7 @@ export type PlayerState = {
   vx: number;
   vy: number;
   rotation: number;
+  radius: number;
 };
 
 export type GameState = {
@@ -130,7 +133,7 @@ function makeLedge(
   preferredSide: number,
   openingPosition: number | null = null,
 ): Ledge {
-  const gapWidth = clamp(PLAYER_RADIUS * 2.55 + random() * 5, 38, 46);
+  const gapWidth = clamp(PLAYER_RADIUS * 2.8 + random() * 5, 42, 50);
   const gapStart = openingPosition === null
     ? chooseGapStart(width, gapWidth, random, previousGapCenter, preferredSide)
     : chooseOpeningGapStart(width, gapWidth, openingPosition, random);
@@ -154,6 +157,24 @@ function postOpeningSpacing(height: number) {
   return clamp(height * 0.13, 88, 106);
 }
 
+function makePowerUp(ledge: Ledge, width: number, id: number, levelNumber: number): PowerUp {
+  const leftLength = Math.max(0, ledge.gapStart - ledge.x);
+  const rightStart = ledge.gapStart + ledge.gapWidth;
+  const rightLength = Math.max(0, ledge.x + ledge.width - rightStart);
+  const useLeftSegment = leftLength >= rightLength;
+  const x = useLeftSegment
+    ? ledge.x + leftLength * 0.52
+    : rightStart + rightLength * 0.48;
+
+  return {
+    id,
+    x: clamp(x, 26, width - 26),
+    y: ledge.y - PLAYER_RADIUS - 18,
+    kind: Math.floor((levelNumber - 1) / 5) % 2 === 0 ? "speed" : "clear",
+    taken: false,
+  };
+}
+
 export function createInitialGame(width: number, height: number, seed = Math.floor(Math.random() * 100000)) {
   const random = mulberry32(seed);
   const ledges: Ledge[] = [];
@@ -174,13 +195,7 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
 
     if ((index + 1) % 5 === 0) {
-      const powerUpSpacing = index < OPENING_LEDGE_COUNT ? firstSpacing : laterSpacing;
-      powerUps.push({
-        id: nextId++,
-        x: clamp(ledge.gapStart + ledge.gapWidth / 2, 28, width - 28),
-        y: y - powerUpSpacing * 0.44,
-        taken: false,
-      });
+      powerUps.push(makePowerUp(ledge, width, nextId++, index + 1));
     }
 
     if (index < OPENING_LEDGE_COUNT - 1) {
@@ -198,7 +213,7 @@ export function createInitialGame(width: number, height: number, seed = Math.flo
     scrollSpeed: getBaseScrollSpeed(0),
     powerUntil: 0,
     stage: 0,
-    player: { x: width / 2, y: Math.min(150, height * 0.25), vx: 0, vy: 0, rotation: 0 },
+    player: { x: width / 2, y: Math.min(150, height * 0.25), vx: 0, vy: 0, rotation: 0, radius: PLAYER_RADIUS },
     ledges,
     powerUps,
     nextId,
@@ -222,12 +237,7 @@ function addMoreWorld(state: GameState, width: number, height: number, randomSee
     ledges.push(ledge);
     previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
     if (ledges.length % 5 === 0) {
-      powerUps.push({
-        id: nextId++,
-        x: clamp(ledge.gapStart + ledge.gapWidth / 2, 28, width - 28),
-        y: lastY - spacing * 0.44,
-        taken: false,
-      });
+      powerUps.push(makePowerUp(ledge, width, nextId++, ledges.length));
     }
   }
 
@@ -239,7 +249,8 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const nextElapsed = state.elapsed + safeDt;
   const acceleration = clamp(tilt, -1, 1);
   const boostActive = state.powerUntil > nextElapsed;
-  const speedMultiplier = boostActive ? 1.72 : 1;
+  const speedMultiplier = boostActive ? 1.92 : 1;
+  const activeRadius = boostActive ? PLAYER_RADIUS * 0.68 : PLAYER_RADIUS;
   const stage = getScrollStage(nextElapsed);
   const scrollSpeed = Math.min(900, getBaseScrollSpeed(nextElapsed) * speedMultiplier);
   const cameraY = state.cameraY + scrollSpeed * safeDt;
@@ -249,7 +260,7 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   vx *= Math.pow(0.9, safeDt * 60);
   vx = clamp(vx, -maxHorizontalSpeed, maxHorizontalSpeed);
   let x = state.player.x + vx * safeDt;
-  const edgePadding = PLAYER_RADIUS + 5;
+  const edgePadding = activeRadius + 5;
   if (x < edgePadding || x > width - edgePadding) {
     x = clamp(x, edgePadding, width - edgePadding);
     vx *= -0.4;
@@ -259,12 +270,12 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   let vy = state.player.vy + 1080 * safeDt;
 
   for (const ledge of state.ledges) {
-    const crossedTopSurface = previousY + PLAYER_RADIUS <= ledge.y && y + PLAYER_RADIUS >= ledge.y;
-    const restingOnSurface = y + PLAYER_RADIUS >= ledge.y && y - PLAYER_RADIUS < ledge.y;
-    const insideLedge = x > ledge.x - PLAYER_RADIUS && x < ledge.x + ledge.width + PLAYER_RADIUS;
-    const insideGap = x > ledge.gapStart - PLAYER_RADIUS * 0.48 && x < ledge.gapStart + ledge.gapWidth + PLAYER_RADIUS * 0.48;
+    const crossedTopSurface = previousY + activeRadius <= ledge.y && y + activeRadius >= ledge.y;
+    const restingOnSurface = y + activeRadius >= ledge.y && y - activeRadius < ledge.y;
+    const insideLedge = x > ledge.x - activeRadius && x < ledge.x + ledge.width + activeRadius;
+    const insideGap = x > ledge.gapStart - activeRadius * 0.48 && x < ledge.gapStart + ledge.gapWidth + activeRadius * 0.48;
     if ((crossedTopSurface || restingOnSurface) && insideLedge && !insideGap && vy >= 0) {
-      y = ledge.y - PLAYER_RADIUS;
+      y = ledge.y - activeRadius;
       vy = 0;
       break;
     }
@@ -275,15 +286,31 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const distance = Math.max(state.distance, cameraY);
   let powerUntil = state.powerUntil;
   let event: GameEvent = null;
+  let clearRequested = false;
   const powerUps = state.powerUps.map((powerUp) => {
-    if (!powerUp.taken && Math.hypot(x - powerUp.x, y - powerUp.y) < PLAYER_RADIUS + 20) {
-      powerUntil = Math.max(powerUntil, nextElapsed + 4.2);
-      score += 125;
-      event = "powerup";
+    if (!powerUp.taken && Math.hypot(x - powerUp.x, y - powerUp.y) < PLAYER_RADIUS + 24) {
+      score += powerUp.kind === "speed" ? 150 : 180;
+      if (powerUp.kind === "speed") {
+        powerUntil = Math.max(powerUntil, nextElapsed + 5.2);
+        event = "powerup";
+      } else {
+        clearRequested = true;
+        event = "clear";
+      }
       return { ...powerUp, taken: true };
     }
     return powerUp;
   });
+
+  let nextLedges = state.ledges;
+  if (clearRequested) {
+    const beneath = state.ledges
+      .filter((ledge) => ledge.y > y)
+      .sort((a, b) => a.y - b.y)
+      .slice(0, 4);
+    const removed = new Set(beneath.map((ledge) => ledge.id));
+    nextLedges = state.ledges.filter((ledge) => !removed.has(ledge.id));
+  }
 
   const nextBase = {
     ...state,
@@ -293,8 +320,9 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
     score,
     scrollSpeed,
     powerUntil,
+    ledges: nextLedges,
     powerUps,
-    player: { x, y, vx, vy, rotation },
+    player: { x, y, vx, vy, rotation, radius: powerUntil > nextElapsed ? PLAYER_RADIUS * 0.68 : PLAYER_RADIUS },
     stage,
   };
   const expandedState = addMoreWorld(nextBase, width, height, Math.floor(nextElapsed * 1000) + state.nextId * 17);

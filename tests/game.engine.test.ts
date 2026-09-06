@@ -7,6 +7,7 @@ import {
   getScrollStage,
   getStagePalette,
   OPENING_LEDGE_COUNT,
+  PLAYER_RADIUS,
   isBoostActive,
   mapAccelerometerToSteer,
   stepGame,
@@ -19,10 +20,12 @@ describe("Ledge Drop game engine", () => {
 
     expect(first.ledges.length).toBeGreaterThan(10);
     expect(first.powerUps.length).toBeGreaterThan(2);
-    expect(first.powerUps[0].x).toBeCloseTo(first.ledges[4].gapStart + first.ledges[4].gapWidth / 2, 0);
-    expect(first.powerUps[1].x).toBeCloseTo(first.ledges[9].gapStart + first.ledges[9].gapWidth / 2, 0);
+    expect(first.powerUps[0].kind).toBe("speed");
+    expect(first.powerUps[1].kind).toBe("clear");
+    expect(first.powerUps[0].x < first.ledges[4].gapStart || first.powerUps[0].x > first.ledges[4].gapStart + first.ledges[4].gapWidth).toBe(true);
+    expect(first.powerUps[0].y).toBe(first.ledges[4].y - PLAYER_RADIUS - 18);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
-    expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(38);
+    expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(42);
     expect(first.scrollSpeed).toBe(getBaseScrollSpeed(0));
     expect(first.scrollSpeed).toBeLessThan(48);
     expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(OPENING_LEDGE_COUNT);
@@ -80,8 +83,29 @@ describe("Ledge Drop game engine", () => {
     ).state;
 
     expect(isBoostActive(collected)).toBe(true);
-    expect(getRemainingBoostSeconds(collected)).toBeGreaterThan(3);
+    expect(getRemainingBoostSeconds(collected)).toBeGreaterThan(4);
+    expect(collected.player.radius).toBeLessThan(PLAYER_RADIUS);
     expect(collected.score).toBeGreaterThan(100);
+  });
+
+  it("clears four ledges with the clearance pickup", () => {
+    const initial = createInitialGame(360, 720, 12);
+    const target = initial.powerUps[1];
+    const before = initial.ledges.length;
+    const collected = stepGame(
+      {
+        ...initial,
+        player: { ...initial.player, x: target.x, y: target.y },
+      },
+      0,
+      0.016,
+      360,
+      720,
+    );
+
+    expect(collected.event).toBe("clear");
+    expect(collected.state.ledges.length).toBe(before - 4);
+    expect(collected.state.powerUps[1].taken).toBe(true);
   });
 
   it("ends only when the ball is inside the top danger zone", () => {

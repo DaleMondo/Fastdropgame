@@ -52,3 +52,11 @@
 - [x] Widen all ledge gaps slightly while keeping the zig-zag course challenging
 - [x] Add regression coverage for stage timing, speed progression, palette changes, and gap width
 - [x] Re-run validation and save the pacing update checkpoint
+
+- [x] Keep the existing ledge geometry and staged pacing unchanged
+- [x] Move all power-ups onto safe platform surfaces, never inside gaps
+- [x] Make the speed pickup shrink the football and increase movement speed temporarily
+- [x] Add a clearance pickup that removes the four ledges beneath the football
+- [x] Render distinct visuals and feedback for the two pickup types
+- [x] Add regression coverage for safe placement, both effects, and unchanged ledges
+- [x] Re-run validation and save the power-up update checkpoint

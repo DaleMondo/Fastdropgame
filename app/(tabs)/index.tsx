@@ -43,6 +43,7 @@ import {
 
 const BEST_SCORE_KEY = "ledge-drop-best-score";
 type Phase = "title" | "playing" | "paused" | "gameover";
+type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 
 function Football({ x, y, rotation, boost }: { x: number; y: number; rotation: number; boost: boolean }) {
   return (
@@ -148,7 +149,7 @@ export default function HomeScreen() {
   const [phase, setPhase] = useState<Phase>("title");
   const [game, setGame] = useState<GameState | null>(null);
   const [bestScore, setBestScore] = useState(0);
-  const [sensorReady, setSensorReady] = useState(false);
+  const [sensorStatus, setSensorStatus] = useState<SensorStatus>(Platform.OS === "web" ? "android-only" : "checking");
   const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
   const [notice, setNotice] = useState("");
@@ -167,22 +168,37 @@ export default function HomeScreen() {
     let subscription: { remove: () => void } | undefined;
     let cancelled = false;
     const connectSensor = async () => {
+      if (Platform.OS === "web") {
+        if (mountedRef.current) setSensorStatus("android-only");
+        return;
+      }
+
       try {
         const available = await Accelerometer.isAvailableAsync();
-        if (!available || cancelled) return;
-        if (Platform.OS === "web") {
-          const permission = await Accelerometer.requestPermissionsAsync();
-          if (!permission.granted || cancelled) return;
+        if (!available || cancelled) {
+          if (mountedRef.current) setSensorStatus("unavailable");
+          return;
         }
-        Accelerometer.setUpdateInterval(80);
+
+        const existingPermission = await Accelerometer.getPermissionsAsync();
+        if (!existingPermission.granted) {
+          const requestedPermission = await Accelerometer.requestPermissionsAsync();
+          if (!requestedPermission.granted || cancelled) {
+            if (mountedRef.current) setSensorStatus("unavailable");
+            return;
+          }
+        }
+
+        Accelerometer.setUpdateInterval(120);
         subscription = Accelerometer.addListener(({ x }) => {
           const nextTilt = mapAccelerometerToSteer(x);
           tiltRef.current = nextTilt;
           setTiltLevel(nextTilt);
+          if (mountedRef.current) setSensorStatus("ready");
         });
-        if (mountedRef.current) setSensorReady(true);
+        if (mountedRef.current) setSensorStatus("ready");
       } catch {
-        if (mountedRef.current) setSensorReady(false);
+        if (mountedRef.current) setSensorStatus("unavailable");
       }
     };
     connectSensor();
@@ -299,7 +315,9 @@ export default function HomeScreen() {
         {isLive ? (
           <View style={[styles.controlDock, { pointerEvents: "none" }]}>
             <View style={styles.tiltStatus}>
-              <Text style={styles.sensorHint}>{sensorReady ? "TILT TO STEER" : "MOTION SENSOR UNAVAILABLE"}</Text>
+              <Text style={styles.sensorHint}>
+                {sensorStatus === "ready" ? "TILT TO STEER" : sensorStatus === "android-only" ? "OPEN ON ANDROID FOR TILT" : sensorStatus === "checking" ? "CONNECTING SENSOR" : "ALLOW MOTION ACCESS"}
+              </Text>
               <View style={styles.tiltTrack}>
                 <View style={[styles.tiltCenter, { left: `${50 + tiltLevel * 42}%` }]} />
               </View>
@@ -320,7 +338,7 @@ export default function HomeScreen() {
               <Text style={styles.cardBody}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
               <View style={styles.cardStats}>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
-                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorReady ? "TILT" : "CHECK"}</Text></View>
+                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
               </View>
             </View>
             <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>

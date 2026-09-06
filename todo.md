@@ -35,3 +35,8 @@
 - [x] Keep holes narrow and the course dense while preserving the corrected tilt mapping
 - [x] Add regression tests for alternating hole sides and two-segment ledge structure
 - [x] Re-run validation and save the reference-matched checkpoint
+
+- [x] Fix Android accelerometer permission and subscription initialization so tilt control becomes available
+- [x] Distinguish web preview limitations from Android sensor availability in the status UI
+- [x] Add regression coverage for the inverted tilt mapping and platform-aware sensor state
+- [x] Re-run validation and save the sensor fix checkpoint

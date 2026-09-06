@@ -314,10 +314,10 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.kicker}>NEON STADIUM ARCADE</Text>
             <Text style={styles.title}>LEDGE{`\n`}DROP</Text>
-            <Text style={styles.subtitle}>Roll low. Ride the gaps. Chase the drop.</Text>
+            <Text style={styles.subtitle}>Ten lines. Ten choices. Chase the drop.</Text>
             <View style={styles.titleCard}>
               <Text style={styles.cardTitle}>HOW TO PLAY</Text>
-              <Text style={styles.cardBody}>Tilt left and right to steer the football. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
+              <Text style={styles.cardBody}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
               <View style={styles.cardStats}>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
                 <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorReady ? "TILT" : "CHECK"}</Text></View>

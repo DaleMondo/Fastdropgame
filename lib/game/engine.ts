@@ -41,15 +41,14 @@ export type GameState = {
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
 export const PLAYER_RADIUS = 15;
 export const LEDGE_HEIGHT = 9;
+export const OPENING_LEDGE_COUNT = 10;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
 
+const OPENING_HOLE_ORDER = [0, 5, 1, 6, 2, 7, 3, 8, 4, 9];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-/**
- * The physical mapping intentionally feels inverted: tilting right steers left,
- * and tilting left steers right, matching the requested control direction.
- */
+/** Right tilt steers left; left tilt steers right. */
 export function mapAccelerometerToSteer(x: number) {
   return clamp(-x * 2.35, -1, 1);
 }
@@ -63,49 +62,101 @@ function mulberry32(seed: number) {
   };
 }
 
-function makeLedge(index: number, y: number, width: number, random: () => number, id: number): Ledge {
-  const row = index % 2;
-  const platformWidth = clamp(PLAYER_RADIUS * (3.9 + random() * 0.9), 58, 74);
-  const rowJitter = (random() - 0.5) * 26;
-  const x = row === 0
-    ? clamp(18 + rowJitter, 8, width - platformWidth - 8)
-    : clamp(width - platformWidth - 18 + rowJitter, 8, width - platformWidth - 8);
-  const gapWidth = clamp(18 + random() * 10, 18, 28);
-  const gapStart = clamp(
-    x + platformWidth * (0.32 + random() * 0.28),
-    x + 17,
-    x + platformWidth - gapWidth - 17,
-  );
+function chooseGapStart(width: number, gapWidth: number, random: () => number, previousGapCenter: number | null) {
+  const edgeInset = PLAYER_RADIUS + 8;
+  const minStart = edgeInset;
+  const maxStart = Math.max(minStart, width - edgeInset - gapWidth);
+  const minimumCenterShift = Math.max(48, width * 0.18);
+  let start = minStart + random() * Math.max(1, maxStart - minStart);
+
+  if (previousGapCenter !== null) {
+    for (let attempt = 0; attempt < 48; attempt += 1) {
+      start = minStart + random() * Math.max(1, maxStart - minStart);
+      const center = start + gapWidth / 2;
+      if (Math.abs(center - previousGapCenter) >= minimumCenterShift) break;
+    }
+  }
+
+  return start;
+}
+
+function chooseOpeningGapStart(width: number, gapWidth: number, slot: number, random: () => number) {
+  const edgeInset = PLAYER_RADIUS + 8;
+  const minCenter = edgeInset + gapWidth / 2;
+  const maxCenter = width - edgeInset - gapWidth / 2;
+  const centerRange = Math.max(1, maxCenter - minCenter);
+  const jitter = (random() - 0.5) * Math.min(8, centerRange / 18);
+  const center = clamp(minCenter + centerRange * (slot / 9) + jitter, minCenter, maxCenter);
+  return center - gapWidth / 2;
+}
+
+function makeLedge(
+  index: number,
+  y: number,
+  width: number,
+  random: () => number,
+  id: number,
+  previousGapCenter: number | null,
+  openingSlot: number | null = null,
+): Ledge {
+  const gapWidth = clamp(PLAYER_RADIUS * 2.15 + random() * 5, 32, 38);
+  const gapStart = openingSlot === null
+    ? chooseGapStart(width, gapWidth, random, previousGapCenter)
+    : chooseOpeningGapStart(width, gapWidth, openingSlot, random);
 
   return {
     id,
     y,
-    x,
-    width: platformWidth,
+    x: 0,
+    width,
     gapStart,
     gapWidth,
     color: PALETTE[index % PALETTE.length],
   };
 }
 
+function openingSpacing(height: number) {
+  return clamp(height * 0.078, 48, 58);
+}
+
+function postOpeningSpacing(height: number) {
+  return clamp(height * 0.13, 88, 106);
+}
+
 export function createInitialGame(width: number, height: number, seed = Math.floor(Math.random() * 100000)) {
   const random = mulberry32(seed);
   const ledges: Ledge[] = [];
   const powerUps: PowerUp[] = [];
-  const spacing = clamp(height * 0.23, 150, 190);
-  let y = Math.max(250, height * 0.34);
+  const firstSpacing = openingSpacing(height);
+  const laterSpacing = postOpeningSpacing(height);
+  const openingOffset = Math.floor(random() * OPENING_LEDGE_COUNT);
+  const openingReverse = random() > 0.5;
+  let y = Math.max(180, height * 0.27);
   let nextId = 1;
+  let previousGapCenter: number | null = null;
 
-  for (let index = 0; index < 84; index += 1) {
-    const ledge = makeLedge(index, y, width, random, nextId++);
+  for (let index = 0; index < 70; index += 1) {
+    const openingSlot = index < OPENING_LEDGE_COUNT
+      ? (OPENING_HOLE_ORDER[openingReverse ? OPENING_LEDGE_COUNT - 1 - index : index] + openingOffset) % OPENING_LEDGE_COUNT
+      : null;
+    const ledge = makeLedge(index, y, width, random, nextId++, previousGapCenter, openingSlot);
     ledges.push(ledge);
+    previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
 
-    if (index > 3 && index % 6 === 0) {
-      const powerX = clamp(ledge.x + ledge.width / 2 + (random() - 0.5) * 22, 26, width - 26);
-      powerUps.push({ id: nextId++, x: powerX, y: y - spacing * 0.46, taken: false });
+    if (index >= OPENING_LEDGE_COUNT && index % 5 === 0) {
+      powerUps.push({
+        id: nextId++,
+        x: clamp(ledge.gapStart + ledge.gapWidth / 2, 28, width - 28),
+        y: y - laterSpacing * 0.44,
+        taken: false,
+      });
     }
 
-    y += spacing + random() * 42;
+    if (index < OPENING_LEDGE_COUNT - 1) {
+      y += firstSpacing;
+    } else {
+      y += laterSpacing + random() * 20;
+    }
   }
 
   return {
@@ -126,19 +177,23 @@ function addMoreWorld(state: GameState, width: number, height: number, randomSee
   const random = mulberry32(randomSeed);
   const ledges = [...state.ledges];
   const powerUps = [...state.powerUps];
-  const spacing = clamp(height * 0.23, 150, 190);
+  const spacing = postOpeningSpacing(height);
   let lastY = ledges[ledges.length - 1]?.y ?? state.cameraY + height;
+  let previousGapCenter = ledges[ledges.length - 1]
+    ? ledges[ledges.length - 1].gapStart + ledges[ledges.length - 1].gapWidth / 2
+    : null;
   let nextId = state.nextId;
 
   while (lastY < state.cameraY + height * 4.2) {
-    lastY += spacing + random() * 42;
-    const ledge = makeLedge(ledges.length, lastY, width, random, nextId++);
+    lastY += spacing + random() * 20;
+    const ledge = makeLedge(ledges.length, lastY, width, random, nextId++, previousGapCenter);
     ledges.push(ledge);
-    if (ledges.length % 6 === 0) {
+    previousGapCenter = ledge.gapStart + ledge.gapWidth / 2;
+    if (ledges.length % 5 === 0) {
       powerUps.push({
         id: nextId++,
-        x: clamp(ledge.x + ledge.width / 2 + (random() - 0.5) * 22, 26, width - 26),
-        y: lastY - spacing * 0.46,
+        x: clamp(ledge.gapStart + ledge.gapWidth / 2, 28, width - 28),
+        y: lastY - spacing * 0.44,
         taken: false,
       });
     }

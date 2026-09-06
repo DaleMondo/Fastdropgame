@@ -23,3 +23,9 @@
 - [x] Reverse accelerometer mapping so right tilt moves left and left tilt moves right
 - [x] Add regression tests for dense geometry and reversed tilt direction
 - [x] Re-run validation and save the denser refined checkpoint
+
+- [x] Make exactly ten straight horizontal ledges visible in the opening view before scrolling
+- [x] Give every opening ledge one narrow ball-sized randomized hole
+- [x] Prevent consecutive opening holes from aligning vertically
+- [x] Add regression tests for opening count, straight ledge geometry, and hole separation
+- [x] Re-run validation and save the revised opening-course checkpoint

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createInitialGame,
   getRemainingBoostSeconds,
+  OPENING_LEDGE_COUNT,
   isBoostActive,
   mapAccelerometerToSteer,
   stepGame,
@@ -17,10 +18,21 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps.length).toBeGreaterThan(2);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThan(0);
-    expect(first.ledges[0].width).toBeGreaterThan(first.ledges[0].gapWidth * 2);
-    expect(first.ledges[0].width).toBeLessThan(80);
-    expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(240);
-    expect(first.ledges[0].x).not.toBe(first.ledges[1].x);
+    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(10);
+    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT).every((ledge) => ledge.x === 0 && ledge.width === 360)).toBe(true);
+    expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(70);
+    for (let index = 1; index < OPENING_LEDGE_COUNT; index += 1) {
+      const previousCenter = first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
+      const currentCenter = first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
+      expect(Math.abs(currentCenter - previousCenter)).toBeGreaterThanOrEqual(48);
+    }
+    for (let left = 0; left < OPENING_LEDGE_COUNT; left += 1) {
+      const leftCenter = first.ledges[left].gapStart + first.ledges[left].gapWidth / 2;
+      for (let right = left + 1; right < OPENING_LEDGE_COUNT; right += 1) {
+        const rightCenter = first.ledges[right].gapStart + first.ledges[right].gapWidth / 2;
+        expect(Math.abs(rightCenter - leftCenter)).toBeGreaterThanOrEqual(22);
+      }
+    }
   });
 
   it("reverses tilt direction as requested", () => {

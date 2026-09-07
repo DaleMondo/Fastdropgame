@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, leaderboardEntries, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,41 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function updateUserDisplayName(userId: number, name: string) {
+  const db = await getDb();
+  if (!db) return false;
+  await db.update(users).set({ name }).where(eq(users.id, userId));
+  return true;
+}
+
+export async function getWorldLeaderboard(limit = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      userId: leaderboardEntries.userId,
+      name: users.name,
+      bestScore: leaderboardEntries.bestScore,
+      bestLevel: leaderboardEntries.bestLevel,
+    })
+    .from(leaderboardEntries)
+    .innerJoin(users, eq(users.id, leaderboardEntries.userId))
+    .orderBy(desc(leaderboardEntries.bestScore), desc(leaderboardEntries.bestLevel))
+    .limit(Math.min(Math.max(limit, 1), 100));
+}
+
+export async function submitBestScore(userId: number, score: number, level: number) {
+  const db = await getDb();
+  if (!db) return { accepted: false, bestScore: 0, bestLevel: 1 };
+  const safeScore = Math.max(0, Math.floor(score));
+  const safeLevel = Math.min(100, Math.max(1, Math.floor(level)));
+  const existing = await db.select().from(leaderboardEntries).where(eq(leaderboardEntries.userId, userId)).limit(1);
+  if (existing[0] && existing[0].bestScore >= safeScore) {
+    return { accepted: false, bestScore: existing[0].bestScore, bestLevel: existing[0].bestLevel };
+  }
+  await db.insert(leaderboardEntries).values({ userId, bestScore: safeScore, bestLevel: safeLevel }).onDuplicateKeyUpdate({
+    set: { bestScore: safeScore, bestLevel: safeLevel, updatedAt: new Date() },
+  });
+  return { accepted: true, bestScore: safeScore, bestLevel: safeLevel };
+}
+

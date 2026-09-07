@@ -93,3 +93,36 @@
 - [x] Seed the local testing balance with 100,000 points
 - [x] Add regression coverage for branding, ball catalogue, controls, persistence, and balance
 - [x] Re-run validation and save the Fast Drop checkpoint
+
+- [ ] Slightly reduce player-ball steering and boost movement speed
+- [ ] Slightly increase the screen movement speed while preserving the one-way curve
+- [ ] Replace the game-over shop action with clear Return to Menu and Restart actions
+- [ ] Redesign catalogue previews so all 20 ball graphics are clearly visible before selection
+- [ ] Add regression coverage for movement tuning and game-over navigation labels
+- [ ] Re-run validation and save the refined Fast Drop checkpoint
+
+- [ ] Generate a custom Fast Drop speed-ball launcher logo with motion streaks, not a basketball
+- [ ] Replace icon, splash, favicon, and Android adaptive icon assets with the speed-ball logo
+- [ ] Update app branding configuration with the new logo URL and Fast Drop name
+
+- [ ] Preserve the current game speed and ball speed exactly as they are
+- [ ] Keep the clearer Return to Menu and Restart game-over actions
+- [ ] Keep the improved readable shop previews for every ball
+- [ ] Correctly apply the speed-ball logo without altering gameplay tuning
+
+- [x] Prevent fast horizontal movement from skipping through ledge holes
+- [x] Preserve current game speed and ball speed values exactly
+- [x] Add regression coverage for swept horizontal hole detection
+- [x] Re-run validation and save the collision-fix checkpoint
+
+- [x] Add authenticated user-account entry flow using the existing Manus OAuth integration
+- [x] Set the requested display name to Dale Kay after account sign-in
+- [x] Add a server-backed leaderboard table keyed to authenticated users and best scores
+- [x] Add protected score submission and public leaderboard retrieval routes
+- [x] Add leaderboard/profile UI with the current user highlighted as Dale Kay
+- [x] Keep gameplay speeds, local shop balance, and offline gameplay behavior unchanged
+- [x] Add regression coverage for score validation, ranking, and authenticated ownership
+- [x] Run migrations, validate the app, and save the leaderboard checkpoint
+
+- [x] Add a QUIT TO MENU action to the pause overlay next to RESUME
+- [x] Preserve points, shop ownership, selected ball, and leaderboard state when quitting a run

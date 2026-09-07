@@ -119,6 +119,31 @@ describe("Ledge Drop game engine", () => {
     expect(initial.powerUps[0].id).not.toBe(initial.powerUps[1].id);
   });
 
+  it("drops through a hole even when the ball crosses it at boosted speed", () => {
+    const initial = createInitialGame(360, 720, 19);
+    const targetLedge = initial.ledges[0];
+    const gapStart = 105;
+    const gapWidth = 35;
+    const configured = {
+      ...initial,
+      elapsed: 1,
+      powerUntil: 10,
+      ledges: [{ ...targetLedge, y: 360, gapStart, gapWidth }, ...initial.ledges.slice(1)],
+      player: {
+        ...initial.player,
+        x: gapStart - 15,
+        y: 360 - PLAYER_RADIUS - 1,
+        vx: 1400,
+      },
+    };
+
+    const result = stepGame(configured, 0, 0.05, 360, 720);
+
+    expect(result.state.player.x).toBeGreaterThan(gapStart + gapWidth);
+    expect(result.state.player.y).toBeGreaterThan(360 - PLAYER_RADIUS);
+    expect(result.state.player.vy).toBeGreaterThan(0);
+  });
+
   it("ends only when the ball is inside the top danger zone", () => {
     const initial = createInitialGame(360, 720, 10);
     const result = stepGame(

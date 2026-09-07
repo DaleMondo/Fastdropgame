@@ -264,6 +264,7 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   const scrollSpeed = getLevelScrollSpeed(level);
   const cameraY = state.cameraY + scrollSpeed * safeDt;
   const previousY = state.player.y;
+  const previousX = state.player.x;
   const maxHorizontalSpeed = 720 * movementMultiplier;
   let vx = state.player.vx + acceleration * 3400 * safeDt * movementMultiplier;
   vx *= Math.pow(0.9, safeDt * 60);
@@ -281,8 +282,11 @@ export function stepGame(state: GameState, tilt: number, dt: number, width: numb
   for (const ledge of state.ledges) {
     const crossedTopSurface = previousY + activeRadius <= ledge.y && y + activeRadius >= ledge.y;
     const restingOnSurface = y + activeRadius >= ledge.y && y - activeRadius < ledge.y;
-    const insideLedge = x > ledge.x - activeRadius && x < ledge.x + ledge.width + activeRadius;
-    const insideGap = x > ledge.gapStart - activeRadius * 0.48 && x < ledge.gapStart + ledge.gapWidth + activeRadius * 0.48;
+    const pathMinX = Math.min(previousX, x) - activeRadius;
+    const pathMaxX = Math.max(previousX, x) + activeRadius;
+    const insideLedge = pathMaxX > ledge.x && pathMinX < ledge.x + ledge.width;
+    const insideGap = pathMinX < ledge.gapStart + ledge.gapWidth + activeRadius * 0.48
+      && pathMaxX > ledge.gapStart - activeRadius * 0.48;
     if ((crossedTopSurface || restingOnSurface) && insideLedge && !insideGap && vy >= 0) {
       y = ledge.y - activeRadius;
       vy = 0;

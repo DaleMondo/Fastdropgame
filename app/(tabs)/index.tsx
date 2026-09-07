@@ -1,9 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import * as Haptics from "expo-haptics";
-import { useKeepAwake } from "expo-keep-awake";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
+import { startOAuthLogin } from "@/constants/oauth";
+import { useAuth } from "@/hooks/use-auth";
+import { trpc } from "@/lib/trpc";
 import {
   ActivityIndicator,
   LayoutChangeEvent,
@@ -192,7 +195,13 @@ function Pill({ children, color = "#A8B2D8" }: { children: React.ReactNode; colo
 }
 
 export default function HomeScreen() {
-  useKeepAwake();
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    activateKeepAwakeAsync("fast-drop").catch(() => undefined);
+    return () => {
+      deactivateKeepAwake("fast-drop").catch(() => undefined);
+    };
+  }, []);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const gameRef = useRef<GameState | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -211,6 +220,9 @@ export default function HomeScreen() {
   const [tiltLevel, setTiltLevel] = useState(0);
   const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
   const [notice, setNotice] = useState("");
+  const { user, isAuthenticated } = useAuth();
+  const setNameMutation = trpc.profile.setName.useMutation();
+  const submitScoreMutation = trpc.leaderboard.submit.useMutation();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -306,6 +318,11 @@ export default function HomeScreen() {
     AsyncStorage.setItem(CONTROL_MODE_KEY, nextMode).catch(() => undefined);
   }, [controlMode]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !user || user.name === "Dale Kay" || setNameMutation.isPending) return;
+    setNameMutation.mutate({ name: "Dale Kay" });
+  }, [isAuthenticated, setNameMutation, user]);
+
   const saveBest = useCallback((score: number) => {
     if (score <= bestScore) return;
     setBestScore(score);
@@ -331,10 +348,13 @@ export default function HomeScreen() {
       AsyncStorage.setItem(POINTS_BANK_KEY, String(next)).catch(() => undefined);
       return next;
     });
+    if (isAuthenticated) {
+      submitScoreMutation.mutate({ score: Math.floor(score), level: gameRef.current?.level ?? 1 });
+    }
     setPhase("gameover");
     setNotice("The ball reached the danger line.");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-  }, [saveBest]);
+  }, [isAuthenticated, saveBest, submitScoreMutation]);
 
   useEffect(() => {
     if (phase !== "playing") {
@@ -470,6 +490,23 @@ export default function HomeScreen() {
                 <Text style={styles.shopButtonArrow}>→</Text>
               </Pressable>
             </View>
+            <View style={styles.accountCard}>
+              <View style={styles.accountCopy}>
+                <Text style={styles.cardTitle}>PLAYER ACCOUNT</Text>
+                <Text style={styles.accountName}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
+                <Text style={styles.accountHint}>{isAuthenticated ? "WORLD SCORE SYNC ON" : "SIGN IN TO JOIN THE WORLD BOARD"}</Text>
+              </View>
+              <View style={styles.accountActions}>
+                {!isAuthenticated ? (
+                  <Pressable onPress={() => startOAuthLogin()} style={styles.smallActionButton}>
+                    <Text style={styles.smallActionText}>SIGN IN</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable onPress={() => router.push("/leaderboard")} style={styles.smallActionButton}>
+                  <Text style={styles.smallActionText}>LEADERBOARD</Text>
+                </Pressable>
+              </View>
+            </View>
             <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
               <Text style={styles.primaryButtonText}>PLAY NOW</Text>
               <Text style={styles.primaryButtonArrow}>→</Text>
@@ -489,6 +526,9 @@ export default function HomeScreen() {
               </Pressable>
               <Pressable onPress={startRun} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>RESTART RUN</Text>
+              </Pressable>
+              <Pressable onPress={() => { setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>QUIT TO MENU</Text>
               </Pressable>
             </View>
           </View>
@@ -510,7 +550,7 @@ export default function HomeScreen() {
                 <Text style={styles.primaryButtonArrow}>↻</Text>
               </Pressable>
               <Pressable onPress={() => { setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>OPEN BALL SHOP</Text>
+                <Text style={styles.secondaryButtonText}>RETURN TO MENU</Text>
               </Pressable>
             </View>
           </View>
@@ -558,6 +598,13 @@ const styles = StyleSheet.create({
   cardBody: { color: "#FFF4D6", fontSize: 14, lineHeight: 21, marginTop: 8 },
   cardStats: { flexDirection: "row", gap: 36, marginTop: 16 },
   pointsCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  accountCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  accountCopy: { flex: 1 },
+  accountName: { color: "#FFF4D6", fontSize: 16, fontWeight: "900", letterSpacing: 0.4, marginTop: 4 },
+  accountHint: { color: "#A8B2D8", fontSize: 9, fontWeight: "800", letterSpacing: 1, marginTop: 4 },
+  accountActions: { alignItems: "flex-end", gap: 7 },
+  smallActionButton: { borderRadius: 11, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: "#31B7FF" },
+  smallActionText: { color: "#101936", fontSize: 9, fontWeight: "900", letterSpacing: 0.9 },
   bankValue: { color: "#FFE45E", fontSize: 18, fontWeight: "900", letterSpacing: 1, marginTop: 3 },
   shopButton: { borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: "#31B7FF", flexDirection: "row", alignItems: "center", gap: 8 },
   shopButtonPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },

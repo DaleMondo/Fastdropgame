@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { startOAuthLogin } from "@/constants/oauth";
@@ -203,6 +204,15 @@ export default function HomeScreen() {
     };
   }, []);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const musicPlayer = useAudioPlayer(require("../../assets/audio/fast-drop-theme.mp3"));
+  const rollPlayer = useAudioPlayer(require("../../assets/audio/roll.wav"));
+  const landPlayer = useAudioPlayer(require("../../assets/audio/land.wav"));
+  const pickupPlayer = useAudioPlayer(require("../../assets/audio/pickup.wav"));
+  const clearPlayer = useAudioPlayer(require("../../assets/audio/clear.wav"));
+  const pausePlayer = useAudioPlayer(require("../../assets/audio/pause.wav"));
+  const resumePlayer = useAudioPlayer(require("../../assets/audio/resume.wav"));
+  const gameoverPlayer = useAudioPlayer(require("../../assets/audio/gameover.wav"));
+  const menuPlayer = useAudioPlayer(require("../../assets/audio/menu.wav"));
   const gameRef = useRef<GameState | null>(null);
   const frameRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number | null>(null);
@@ -225,6 +235,8 @@ export default function HomeScreen() {
   const submitScoreMutation = trpc.leaderboard.submit.useMutation();
 
   useEffect(() => {
+    musicPlayer.loop = true;
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
     mountedRef.current = true;
     Promise.all([
       AsyncStorage.getItem(BEST_SCORE_KEY),
@@ -244,7 +256,7 @@ export default function HomeScreen() {
     return () => {
       mountedRef.current = false;
     };
-  }, []);
+  }, [musicPlayer]);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -329,6 +341,15 @@ export default function HomeScreen() {
     AsyncStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score))).catch(() => undefined);
   }, [bestScore]);
 
+  const playEffect = useCallback((player: { seekTo: (seconds: number) => void; play: () => void }) => {
+    try {
+      player.seekTo(0);
+      player.play();
+    } catch {
+      // Audio is optional; gameplay continues silently when unavailable.
+    }
+  }, []);
+
   const startRun = useCallback(() => {
     const nextGame = createInitialGame(playfield.width, playfield.height);
     tiltRef.current = 0;
@@ -337,8 +358,12 @@ export default function HomeScreen() {
     setGame(nextGame);
     setNotice("");
     setPhase("playing");
+    musicPlayer.volume = 0.16;
+    musicPlayer.play();
+    playEffect(menuPlayer);
+    playEffect(rollPlayer);
     lastFrameRef.current = null;
-  }, [playfield.height, playfield.width]);
+  }, [menuPlayer, musicPlayer, playEffect, playfield.height, playfield.width, rollPlayer]);
 
   const endRun = useCallback((score: number) => {
     saveBest(score);
@@ -348,13 +373,16 @@ export default function HomeScreen() {
       AsyncStorage.setItem(POINTS_BANK_KEY, String(next)).catch(() => undefined);
       return next;
     });
+    musicPlayer.pause();
+    playEffect(landPlayer);
+    playEffect(gameoverPlayer);
     if (isAuthenticated) {
       submitScoreMutation.mutate({ score: Math.floor(score), level: gameRef.current?.level ?? 1 });
     }
     setPhase("gameover");
     setNotice("The ball reached the danger line.");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-  }, [isAuthenticated, saveBest, submitScoreMutation]);
+  }, [gameoverPlayer, isAuthenticated, landPlayer, musicPlayer, playEffect, saveBest, submitScoreMutation]);
 
   useEffect(() => {
     if (phase !== "playing") {
@@ -371,12 +399,16 @@ export default function HomeScreen() {
       if (current) {
         const tilt = controlMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
         const result = stepGame(current, tilt, dt, playfield.width, playfield.height);
+        const stageIntensity = Math.min(0.34, 0.16 + ((result.state.level - 1) / 99) * 0.18);
+        musicPlayer.volume = stageIntensity;
         gameRef.current = result.state;
         setGame(result.state);
         if (result.event === "powerup") {
+          playEffect(pickupPlayer);
           setNotice("SMALL + FAST!");
           if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         } else if (result.event === "clear") {
+          playEffect(clearPlayer);
           setNotice("FOUR LEDGES CLEARED!");
           if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         } else if (result.event === "gameover") {
@@ -393,7 +425,19 @@ export default function HomeScreen() {
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [controlMode, endRun, phase, playfield.height, playfield.width]);
+  }, [clearPlayer, controlMode, endRun, musicPlayer, pickupPlayer, playEffect, phase, playfield.height, playfield.width]);
+
+  const togglePause = useCallback(() => {
+    if (phase === "paused") {
+      playEffect(resumePlayer);
+      musicPlayer.play();
+      setPhase("playing");
+    } else {
+      playEffect(pausePlayer);
+      musicPlayer.pause();
+      setPhase("paused");
+    }
+  }, [musicPlayer, pausePlayer, phase, playEffect, resumePlayer]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -404,6 +448,7 @@ export default function HomeScreen() {
 
   const currentGame = game ?? (phase === "title" ? createInitialGame(playfield.width, playfield.height, 7) : null);
   const isLive = phase === "playing" || phase === "paused";
+  const compactMenu = playfield.height < 900 || playfield.width < 380;
 
   return (
     <ScreenContainer edges={["top", "bottom", "left", "right"]} containerClassName="bg-[#101936]" safeAreaClassName="bg-[#101936]">
@@ -421,7 +466,7 @@ export default function HomeScreen() {
                 <Pill color={isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "#B8F34A" : "#A8B2D8"}>
                   {isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "LOW ZONE +" : "KEEP DROPPING"}
                 </Pill>
-                <Pressable style={styles.pauseButton} onPress={() => setPhase(phase === "paused" ? "playing" : "paused")}>
+                <Pressable style={styles.pauseButton} onPress={togglePause}>
                   <Text style={styles.pauseText}>{phase === "paused" ? "▶" : "Ⅱ"}</Text>
                 </Pressable>
               </View>
@@ -465,22 +510,22 @@ export default function HomeScreen() {
         ) : null}
 
         {phase === "title" ? (
-          <View style={styles.overlay}>
-            <View style={styles.brandMark}>
+          <View style={[styles.overlay, compactMenu && styles.overlayCompact]}>
+            <View style={[styles.brandMark, compactMenu && styles.brandMarkCompact]}>
               <Text style={styles.brandBall}>◈</Text>
             </View>
-            <Text style={styles.kicker}>NEON STADIUM ARCADE</Text>
-            <Text style={styles.title}>FAST{`\n`}DROP</Text>
-            <Text style={styles.subtitle}>One way down. Fast choices. Chase the drop.</Text>
-            <View style={styles.titleCard}>
+            <Text style={[styles.kicker, compactMenu && styles.kickerCompact]}>NEON STADIUM ARCADE</Text>
+            <Text style={[styles.title, compactMenu && styles.titleCompact]}>FAST{`\n`}DROP</Text>
+            <Text style={[styles.subtitle, compactMenu && styles.subtitleCompact]}>One way down. Fast choices. Chase the drop.</Text>
+            <View style={[styles.titleCard, compactMenu && styles.titleCardCompact]}>
               <Text style={styles.cardTitle}>HOW TO PLAY</Text>
-              <Text style={styles.cardBody}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
+              <Text style={[styles.cardBody, compactMenu && styles.cardBodyCompact]}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
               <View style={styles.cardStats}>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
                 <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
               </View>
             </View>
-            <View style={styles.pointsCard}>
+            <View style={[styles.pointsCard, compactMenu && styles.compactPanel]}>
               <View>
                 <Text style={styles.cardTitle}>BANKED POINTS</Text>
                 <Text style={styles.bankValue}>{bankPoints} PTS</Text>
@@ -490,7 +535,7 @@ export default function HomeScreen() {
                 <Text style={styles.shopButtonArrow}>→</Text>
               </Pressable>
             </View>
-            <View style={styles.accountCard}>
+            <View style={[styles.accountCard, compactMenu && styles.compactPanel]}>
               <View style={styles.accountCopy}>
                 <Text style={styles.cardTitle}>PLAYER ACCOUNT</Text>
                 <Text style={styles.accountName}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
@@ -507,7 +552,7 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
             </View>
-            <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
+            <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, compactMenu && styles.primaryButtonCompact, pressed && styles.primaryButtonPressed]}>
               <Text style={styles.primaryButtonText}>PLAY NOW</Text>
               <Text style={styles.primaryButtonArrow}>→</Text>
             </Pressable>
@@ -520,14 +565,14 @@ export default function HomeScreen() {
               <Text style={styles.modalKicker}>RUN PAUSED</Text>
               <Text style={styles.modalTitle}>Take a breath.</Text>
               <Text style={styles.modalBody}>Your football is waiting exactly where you left it.</Text>
-              <Pressable onPress={() => setPhase("playing")} style={styles.primaryButton}>
+              <Pressable onPress={() => { playEffect(resumePlayer); musicPlayer.play(); setPhase("playing"); }} style={styles.primaryButton}>
                 <Text style={styles.primaryButtonText}>RESUME</Text>
                 <Text style={styles.primaryButtonArrow}>→</Text>
               </Pressable>
-              <Pressable onPress={startRun} style={styles.secondaryButton}>
+              <Pressable onPress={() => { playEffect(menuPlayer); startRun(); }} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>RESTART RUN</Text>
               </Pressable>
-              <Pressable onPress={() => { setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
+              <Pressable onPress={() => { playEffect(menuPlayer); musicPlayer.pause(); setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>QUIT TO MENU</Text>
               </Pressable>
             </View>
@@ -549,7 +594,7 @@ export default function HomeScreen() {
                 <Text style={styles.primaryButtonText}>DROP AGAIN</Text>
                 <Text style={styles.primaryButtonArrow}>↻</Text>
               </Pressable>
-              <Pressable onPress={() => { setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
+              <Pressable onPress={() => { playEffect(menuPlayer); setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>RETURN TO MENU</Text>
               </Pressable>
             </View>
@@ -588,6 +633,15 @@ const styles = StyleSheet.create({
   tiltCenter: { position: "absolute", left: 75, top: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: "#31B7FF", shadowColor: "#31B7FF", shadowOpacity: 0.8, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
   sensorHint: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", letterSpacing: 1.4 },
   overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, backgroundColor: "#101936E8", zIndex: 10 },
+  overlayCompact: { justifyContent: "flex-start", paddingTop: 10, paddingBottom: 10 },
+  brandMarkCompact: { width: 48, height: 48, borderRadius: 15 },
+  kickerCompact: { marginTop: 10, fontSize: 8, letterSpacing: 2.2 },
+  titleCompact: { fontSize: 38, lineHeight: 36, marginTop: 4 },
+  subtitleCompact: { fontSize: 11, lineHeight: 15, marginTop: 6, maxWidth: 280 },
+  titleCardCompact: { padding: 12, marginTop: 10, borderRadius: 16 },
+  cardBodyCompact: { fontSize: 11, lineHeight: 15, marginTop: 5 },
+  compactPanel: { padding: 10, marginTop: 7, borderRadius: 15 },
+  primaryButtonCompact: { marginTop: 9, paddingVertical: 12, borderRadius: 14 },
   brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: "#31B7FF", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }], shadowColor: "#31B7FF", shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
   brandBall: { color: "#FFF4D6", fontSize: 37, fontWeight: "900", transform: [{ rotate: "12deg" }] },
   kicker: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 2.8, marginTop: 22 },

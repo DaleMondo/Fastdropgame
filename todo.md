@@ -126,3 +126,13 @@
 
 - [x] Add a QUIT TO MENU action to the pause overlay next to RESUME
 - [x] Preserve points, shop ownership, selected ball, and leaderboard state when quitting a run
+
+- [x] Rebuild the Fast Drop start screen so the logo, instructions, account/shop actions, and PLAY NOW stay visible on tall and short devices
+- [x] Add calm background music that increases intensity with the level without becoming abrasive
+- [x] Add subtle rolling, landing, pickup, pause, resume, and game-over sound effects
+- [x] Handle audio loading, playback, intensity changes, pause, and cleanup safely across Android and web
+- [x] Add responsive-layout and audio regression coverage, then save the update checkpoint
+
+- [x] Replace the oversized background and unused sound-pack assets with a lighter Fast Drop audio palette
+- [x] Point the game at the new compact background track and remove oversized committed audio files
+- [x] Re-run audio, TypeScript, lint, tests, and checkpoint validation

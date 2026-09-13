@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { setAudioModeAsync, setIsAudioActiveAsync, useAudioPlayer } from "expo-audio";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { startOAuthLogin } from "@/constants/oauth";
@@ -236,7 +236,12 @@ export default function HomeScreen() {
 
   useEffect(() => {
     musicPlayer.loop = true;
-    setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionModeAndroid: "duckOthers",
+      shouldPlayInBackground: false,
+    }).catch(() => undefined);
+    setIsAudioActiveAsync(true).catch(() => undefined);
     mountedRef.current = true;
     Promise.all([
       AsyncStorage.getItem(BEST_SCORE_KEY),
@@ -449,6 +454,8 @@ export default function HomeScreen() {
   const currentGame = game ?? (phase === "title" ? createInitialGame(playfield.width, playfield.height, 7) : null);
   const isLive = phase === "playing" || phase === "paused";
   const compactMenu = playfield.height < 900 || playfield.width < 380;
+  const narrowMenu = playfield.width < 360;
+  const tinyMenu = playfield.height < 760;
 
   return (
     <ScreenContainer edges={["top", "bottom", "left", "right"]} containerClassName="bg-[#101936]" safeAreaClassName="bg-[#101936]">
@@ -510,16 +517,16 @@ export default function HomeScreen() {
         ) : null}
 
         {phase === "title" ? (
-          <View style={[styles.overlay, compactMenu && styles.overlayCompact]}>
+          <View style={[styles.overlay, compactMenu && styles.overlayCompact, narrowMenu && styles.overlayNarrow, tinyMenu && styles.overlayTiny]}>
             <View style={[styles.brandMark, compactMenu && styles.brandMarkCompact]}>
               <Text style={styles.brandBall}>◈</Text>
             </View>
             <Text style={[styles.kicker, compactMenu && styles.kickerCompact]}>NEON STADIUM ARCADE</Text>
             <Text style={[styles.title, compactMenu && styles.titleCompact]}>FAST{`\n`}DROP</Text>
             <Text style={[styles.subtitle, compactMenu && styles.subtitleCompact]}>One way down. Fast choices. Chase the drop.</Text>
-            <View style={[styles.titleCard, compactMenu && styles.titleCardCompact]}>
+            <View style={[styles.titleCard, compactMenu && styles.titleCardCompact, narrowMenu && styles.titleCardNarrow]}>
               <Text style={styles.cardTitle}>HOW TO PLAY</Text>
-              <Text style={[styles.cardBody, compactMenu && styles.cardBodyCompact]}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
+              <Text style={[styles.cardBody, compactMenu && styles.cardBodyCompact, narrowMenu && styles.cardBodyNarrow]}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
               <View style={styles.cardStats}>
                 <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
                 <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
@@ -535,11 +542,11 @@ export default function HomeScreen() {
                 <Text style={styles.shopButtonArrow}>→</Text>
               </Pressable>
             </View>
-            <View style={[styles.accountCard, compactMenu && styles.compactPanel]}>
+            <View style={[styles.accountCard, compactMenu && styles.compactPanel, narrowMenu && styles.accountCardNarrow]}>
               <View style={styles.accountCopy}>
                 <Text style={styles.cardTitle}>PLAYER ACCOUNT</Text>
-                <Text style={styles.accountName}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
-                <Text style={styles.accountHint}>{isAuthenticated ? "WORLD SCORE SYNC ON" : "SIGN IN TO JOIN THE WORLD BOARD"}</Text>
+                <Text style={[styles.accountName, narrowMenu && styles.accountNameNarrow]}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
+                <Text style={[styles.accountHint, narrowMenu && styles.accountHintNarrow]}>{isAuthenticated ? "WORLD SCORE SYNC ON" : "SIGN IN TO JOIN THE WORLD BOARD"}</Text>
               </View>
               <View style={styles.accountActions}>
                 {!isAuthenticated ? (
@@ -634,6 +641,8 @@ const styles = StyleSheet.create({
   sensorHint: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", letterSpacing: 1.4 },
   overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, backgroundColor: "#101936E8", zIndex: 10 },
   overlayCompact: { justifyContent: "flex-start", paddingTop: 10, paddingBottom: 10 },
+  overlayNarrow: { paddingHorizontal: 16 },
+  overlayTiny: { paddingTop: 6, paddingBottom: 6 },
   brandMarkCompact: { width: 48, height: 48, borderRadius: 15 },
   kickerCompact: { marginTop: 10, fontSize: 8, letterSpacing: 2.2 },
   titleCompact: { fontSize: 38, lineHeight: 36, marginTop: 4 },
@@ -642,6 +651,10 @@ const styles = StyleSheet.create({
   cardBodyCompact: { fontSize: 11, lineHeight: 15, marginTop: 5 },
   compactPanel: { padding: 10, marginTop: 7, borderRadius: 15 },
   primaryButtonCompact: { marginTop: 9, paddingVertical: 12, borderRadius: 14 },
+  titleCardNarrow: { paddingHorizontal: 12 },
+  cardBodyNarrow: { fontSize: 12, lineHeight: 17 },
+  accountCardNarrow: { paddingHorizontal: 10 },
+  accountHintNarrow: { fontSize: 8, letterSpacing: 0.5 },
   brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: "#31B7FF", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }], shadowColor: "#31B7FF", shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
   brandBall: { color: "#FFF4D6", fontSize: 37, fontWeight: "900", transform: [{ rotate: "12deg" }] },
   kicker: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 2.8, marginTop: 22 },
@@ -655,6 +668,7 @@ const styles = StyleSheet.create({
   accountCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   accountCopy: { flex: 1 },
   accountName: { color: "#FFF4D6", fontSize: 16, fontWeight: "900", letterSpacing: 0.4, marginTop: 4 },
+  accountNameNarrow: { fontSize: 14 },
   accountHint: { color: "#A8B2D8", fontSize: 9, fontWeight: "800", letterSpacing: 1, marginTop: 4 },
   accountActions: { alignItems: "flex-end", gap: 7 },
   smallActionButton: { borderRadius: 11, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: "#31B7FF" },

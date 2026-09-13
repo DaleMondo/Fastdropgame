@@ -136,3 +136,17 @@
 - [x] Replace the oversized background and unused sound-pack assets with a lighter Fast Drop audio palette
 - [x] Point the game at the new compact background track and remove oversized committed audio files
 - [x] Re-run audio, TypeScript, lint, tests, and checkpoint validation
+
+- [ ] Diagnose why the installed Android build has different screen fitting from the preview
+- [ ] Diagnose why audio works in preview but not on the other Android phone
+- [ ] Add cross-device layout and production audio-bundle regression coverage, then save a fix checkpoint
+
+- [ ] Audit Fast Drop release metadata, Android/iOS identifiers, icons, splash, audio, and store-build requirements
+- [ ] Resolve publication-blocking configuration and known device compatibility issues where possible
+- [ ] Run release validation and save a final publication-ready checkpoint
+
+- [x] Persist submitted scores globally for all authenticated Fast Drop users
+- [x] Keep each score tied to the submitting account and preserve Dale Kay as the registered profile
+- [x] Show cross-user rankings and validate score submission, retrieval, and account persistence
+
+- [x] Verify leaderboard, account identity, responsive layout, audio, and release behavior across Android, iOS, web, and varied screen sizes

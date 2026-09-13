@@ -3,12 +3,18 @@ import { startOAuthLogin } from "@/constants/oauth";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import React from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
 
 export default function LeaderboardScreen() {
-  const { isAuthenticated } = useAuth();
-  const leaderboard = trpc.leaderboard.top.useQuery({ limit: 50 });
+  const { user, isAuthenticated } = useAuth();
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
+  const leaderboard = trpc.leaderboard.top.useQuery({ limit: 50 }, {
+    refetchOnMount: "always",
+    refetchOnReconnect: true,
+    refetchInterval: 15000,
+  });
   const rows = leaderboard.data ?? [];
 
   return (
@@ -24,10 +30,10 @@ export default function LeaderboardScreen() {
           </View>
         </View>
 
-        <View style={styles.identityCard}>
+        <View style={[styles.identityCard, compact && styles.identityCardCompact]}>
           <View>
             <Text style={styles.label}>PLAYER ACCOUNT</Text>
-            <Text style={styles.identityName}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
+            <Text style={[styles.identityName, compact && styles.identityNameCompact]}>{isAuthenticated ? (user?.name || "DALE KAY") : "DALE KAY · GUEST"}</Text>
           </View>
           {!isAuthenticated ? (
             <Pressable onPress={() => startOAuthLogin()} style={styles.signInButton}>
@@ -36,7 +42,7 @@ export default function LeaderboardScreen() {
           ) : <Text style={styles.syncedText}>SYNCED</Text>}
         </View>
 
-        <View style={styles.boardCard}>
+        <View style={[styles.boardCard, compact && styles.boardCardCompact]}>
           <View style={styles.boardHeader}>
             <Text style={styles.boardTitle}>TOP DROPS</Text>
             <Text style={styles.boardMeta}>BEST SCORE</Text>
@@ -49,10 +55,10 @@ export default function LeaderboardScreen() {
             keyExtractor={(item) => String(item.userId)}
             contentContainerStyle={styles.listContent}
             renderItem={({ item, index }) => (
-              <View style={styles.row}>
+              <View style={[styles.row, user?.id === item.userId && styles.currentRow]}>
                 <Text style={[styles.rank, index < 3 && styles.topRank]}>{String(index + 1).padStart(2, "0")}</Text>
                 <View style={styles.rowNameWrap}>
-                  <Text style={styles.rowName}>{item.name || "PLAYER"}</Text>
+                  <Text style={styles.rowName}>{item.name || "PLAYER"}{user?.id === item.userId ? " · YOU" : ""}</Text>
                   <Text style={styles.rowLevel}>LEVEL {item.bestLevel}</Text>
                 </View>
                 <Text style={styles.rowScore}>{item.bestScore.toLocaleString()}</Text>
@@ -76,18 +82,22 @@ const styles = StyleSheet.create({
   kicker: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 2.2 },
   title: { color: "#FFF4D6", fontSize: 30, fontWeight: "900", letterSpacing: -0.5, marginTop: 4 },
   identityCard: { borderRadius: 18, padding: 16, backgroundColor: "#1B2750", borderWidth: 1, borderColor: "#FFFFFF18", flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
+  identityCardCompact: { padding: 12 },
+  identityNameCompact: { fontSize: 17 },
   label: { color: "#31B7FF", fontSize: 10, fontWeight: "900", letterSpacing: 1.7 },
   identityName: { color: "#FFF4D6", fontSize: 20, fontWeight: "900", marginTop: 4 },
   signInButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: "#FF6B5E" },
   signInText: { color: "#101936", fontSize: 10, fontWeight: "900", letterSpacing: 1.1 },
   syncedText: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 1.2 },
   boardCard: { flex: 1, borderRadius: 22, padding: 16, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18" },
+  boardCardCompact: { padding: 12 },
   boardHeader: { flexDirection: "row", justifyContent: "space-between", paddingBottom: 11, borderBottomWidth: 1, borderBottomColor: "#FFFFFF18" },
   boardTitle: { color: "#31B7FF", fontSize: 11, fontWeight: "900", letterSpacing: 1.7 },
   boardMeta: { color: "#A8B2D8", fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
   loader: { marginTop: 24 },
   listContent: { paddingTop: 3, paddingBottom: 8 },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#FFFFFF12" },
+  currentRow: { backgroundColor: "#31B7FF12", borderRadius: 10 },
   rank: { width: 38, color: "#A8B2D8", fontSize: 13, fontWeight: "900" },
   topRank: { color: "#FFE45E" },
   rowNameWrap: { flex: 1 },

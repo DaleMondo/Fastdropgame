@@ -1082,7 +1082,7 @@ export default function HomeScreen() {
             </Pressable>
             <View pointerEvents="none" style={styles.creatorStamp}>
               <GameText style={styles.creatorStampText}>
-                A DALE CROSSLAND CREATION™
+                A DALE CROSSLAND™ CREATION
               </GameText>
             </View>
           </View>

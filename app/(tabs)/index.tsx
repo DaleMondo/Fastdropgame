@@ -18,7 +18,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -1081,6 +1080,11 @@ export default function HomeScreen() {
               <GameText style={styles.primaryButtonText}>PLAY NOW</GameText>
               <GameText style={styles.primaryButtonArrow}>→</GameText>
             </Pressable>
+            <View pointerEvents="none" style={styles.creatorStamp}>
+              <GameText style={styles.creatorStampText}>
+                A DALE CROSSLAND CREATION™
+              </GameText>
+            </View>
           </View>
         ) : null}
 
@@ -1334,6 +1338,24 @@ const styles = StyleSheet.create({
   },
   overlayNarrow: { paddingHorizontal: 16 },
   overlayTiny: { paddingTop: 6, paddingBottom: 6 },
+  creatorStamp: {
+    position: "absolute",
+    right: 12,
+    bottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: "#FFF4D633",
+    borderRadius: 4,
+    backgroundColor: "#10193688",
+    transform: [{ rotate: "-3deg" }],
+  },
+  creatorStampText: {
+    color: "#A8B2D8",
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
   brandMarkCompact: { width: 48, height: 48, borderRadius: 15 },
   kickerCompact: { marginTop: 10, fontSize: 8, letterSpacing: 2.2 },
   titleCompact: { fontSize: 38, lineHeight: 36, marginTop: 4 },

@@ -150,3 +150,9 @@
 - [x] Show cross-user rankings and validate score submission, retrieval, and account persistence
 
 - [x] Verify leaderboard, account identity, responsive layout, audio, and release behavior across Android, iOS, web, and varied screen sizes
+
+- [ ] Fix Android/system-font-scaling overflow on the Fast Drop landing screen and other key screens
+- [ ] Generate and install a football-on-fire icon in every required app branding slot
+- [ ] Complete final app-store validation and save the publication-ready checkpoint
+
+- [ ] Replace the pending football icon concept with a soccer-ball-on-fire launcher icon across all branding slots

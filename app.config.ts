@@ -32,7 +32,7 @@ const env = {
   appSlug: "ledge-drop",
   // S3 URL of the app logo - set this to the URL returned by generate_image when creating custom logo
   // Leave empty to use the default icon from assets/images/icon.png
-  logoUrl: "/manus-storage/fast-drop-speed-ball_49787aa4.png",
+  logoUrl: "/manus-storage/fast-drop-soccer-on-fire_1dea6e9a.png",
   scheme: schemeFromBundleId,
   iosBundleId: bundleId,
   androidPackage: bundleId,

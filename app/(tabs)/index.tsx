@@ -2,7 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { setAudioModeAsync, setIsAudioActiveAsync, useAudioPlayer } from "expo-audio";
+import {
+  setAudioModeAsync,
+  setIsAudioActiveAsync,
+  useAudioPlayer,
+} from "expo-audio";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { startOAuthLogin } from "@/constants/oauth";
@@ -31,6 +35,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 
+import { GameText } from "@/components/game-text";
 import { ScreenContainer } from "@/components/screen-container";
 import { getBallSkin, type BallSkin } from "@/lib/game/shop";
 import {
@@ -57,24 +62,64 @@ type Phase = "title" | "playing" | "paused" | "gameover";
 type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 type ControlMode = "tilt" | "arrows";
 
-function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: number; rotation: number; boost: boolean; radius: number; skin: BallSkin }) {
+function Football({
+  x,
+  y,
+  rotation,
+  boost,
+  radius,
+  skin,
+}: {
+  x: number;
+  y: number;
+  rotation: number;
+  boost: boolean;
+  radius: number;
+  skin: BallSkin;
+}) {
   const displayRadius = skin.shape === "tennis" ? radius * 0.7 : radius;
   const scale = displayRadius / PLAYER_RADIUS;
   return (
-    <G transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scale})`}>
+    <G
+      transform={`translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scale})`}
+    >
       {boost ? (
         <G>
           <Circle r={29} fill="#FF6B5E" opacity={0.18} />
-          <Path d="M-10 10 C-16 19 -10 27 0 32 C-3 25 5 23 7 16 C11 22 14 25 13 30 C20 20 15 10 8 5 C9 12 5 16 1 19 C4 12 0 7 -3 3 C-4 9 -7 11 -10 10Z" fill="#FF3B2F" opacity={0.98} />
-          <Path d="M-5 13 C-9 19 -5 24 1 27 C0 22 5 20 6 15 C9 20 10 22 9 24 C13 17 9 12 5 9 C5 13 2 16 0 17 C2 13 0 10 -1 8 C-2 11 -3 13 -5 13Z" fill="#FFE45E" />
+          <Path
+            d="M-10 10 C-16 19 -10 27 0 32 C-3 25 5 23 7 16 C11 22 14 25 13 30 C20 20 15 10 8 5 C9 12 5 16 1 19 C4 12 0 7 -3 3 C-4 9 -7 11 -10 10Z"
+            fill="#FF3B2F"
+            opacity={0.98}
+          />
+          <Path
+            d="M-5 13 C-9 19 -5 24 1 27 C0 22 5 20 6 15 C9 20 10 22 9 24 C13 17 9 12 5 9 C5 13 2 16 0 17 C2 13 0 10 -1 8 C-2 11 -3 13 -5 13Z"
+            fill="#FFE45E"
+          />
         </G>
       ) : null}
       <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
-      <Circle r={PLAYER_RADIUS} fill={skin.outer} stroke={skin.accent} strokeWidth={2.5} />
+      <Circle
+        r={PLAYER_RADIUS}
+        fill={skin.outer}
+        stroke={skin.accent}
+        strokeWidth={2.5}
+      />
       {skin.shape === "baseball" ? (
         <G>
-          <Path d="M-12-9 Q0 0 12 9" fill="none" stroke={skin.accent} strokeWidth={2.3} strokeDasharray="3 3" />
-          <Path d="M-12 9 Q0 0 12-9" fill="none" stroke={skin.accent} strokeWidth={2.3} strokeDasharray="3 3" />
+          <Path
+            d="M-12-9 Q0 0 12 9"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2.3}
+            strokeDasharray="3 3"
+          />
+          <Path
+            d="M-12 9 Q0 0 12-9"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2.3}
+            strokeDasharray="3 3"
+          />
         </G>
       ) : skin.shape === "bowling" ? (
         <G>
@@ -84,22 +129,72 @@ function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: numbe
         </G>
       ) : skin.shape === "tennis" ? (
         <G>
-          <Path d="M-12-8 Q0 0 12 8" fill="none" stroke={skin.accent} strokeWidth={2} />
-          <Path d="M-12 8 Q0 0 12-8" fill="none" stroke={skin.accent} strokeWidth={2} />
+          <Path
+            d="M-12-8 Q0 0 12 8"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2}
+          />
+          <Path
+            d="M-12 8 Q0 0 12-8"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2}
+          />
         </G>
       ) : skin.shape === "pattern" ? (
         <G>
-          <Path d="M-15-4 Q-5-15 6-8 T15 2" fill="none" stroke={skin.accent} strokeWidth={3} strokeLinecap="round" />
-          <Path d="M-13 8 Q-3-3 8 5" fill="none" stroke={skin.inner} strokeWidth={3} strokeLinecap="round" />
+          <Path
+            d="M-15-4 Q-5-15 6-8 T15 2"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M-13 8 Q-3-3 8 5"
+            fill="none"
+            stroke={skin.inner}
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
           <Circle cx={-5} cy={5} r={2.5} fill={skin.accent} />
         </G>
       ) : (
         <G>
           <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill={skin.inner} />
-          <Path d="M-11-6 Q-3-13 11-7" fill="none" stroke={skin.accent} strokeWidth={2.2} strokeLinecap="round" />
-          <Path d="M-3-13 L2 2" fill="none" stroke={skin.accent} strokeWidth={2.5} strokeLinecap="round" />
-          <Line x1={-6} y1={-10} x2={0} y2={-11} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
-          <Line x1={-5} y1={-6} x2={1} y2={-7} stroke={skin.accent} strokeWidth={1.8} strokeLinecap="round" />
+          <Path
+            d="M-11-6 Q-3-13 11-7"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M-3-13 L2 2"
+            fill="none"
+            stroke={skin.accent}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={-6}
+            y1={-10}
+            x2={0}
+            y2={-11}
+            stroke={skin.accent}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={-5}
+            y1={-6}
+            x2={1}
+            y2={-7}
+            stroke={skin.accent}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
           <Circle cx={-6} cy={-10} r={2.5} fill={skin.accent} opacity={0.75} />
         </G>
       )}
@@ -107,7 +202,17 @@ function Football({ x, y, rotation, boost, radius, skin }: { x: number; y: numbe
   );
 }
 
-function Playfield({ game, width, height, skin }: { game: GameState; width: number; height: number; skin: BallSkin }) {
+function Playfield({
+  game,
+  width,
+  height,
+  skin,
+}: {
+  game: GameState;
+  width: number;
+  height: number;
+  skin: BallSkin;
+}) {
   const dangerY = height * DANGER_RATIO;
   const lowY = height * 0.72;
   const visibleLedges = game.ledges.filter((ledge) => {
@@ -121,7 +226,12 @@ function Playfield({ game, width, height, skin }: { game: GameState; width: numb
   const boost = isBoostActive(game);
 
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={StyleSheet.absoluteFill}>
+    <Svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={StyleSheet.absoluteFill}
+    >
       <Defs>
         <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#101936" />
@@ -135,15 +245,66 @@ function Playfield({ game, width, height, skin }: { game: GameState; width: numb
         </LinearGradient>
       </Defs>
       <Rect width={width} height={height} fill="url(#sky)" />
-      <Circle cx={width * 0.14} cy={height * 0.25} r={120} fill="#8C6BFF" opacity={0.1} />
-      <Circle cx={width * 0.93} cy={height * 0.64} r={160} fill="#31B7FF" opacity={0.08} />
-      <Line x1={0} y1={lowY} x2={width} y2={lowY} stroke="#B8F34A" strokeWidth={1.5} strokeDasharray="8 9" opacity={0.45} />
-      <SvgText x={18} y={lowY - 10} fill="#B8F34A" fontSize={10} fontWeight="700" letterSpacing={1.4}>
+      <Circle
+        cx={width * 0.14}
+        cy={height * 0.25}
+        r={120}
+        fill="#8C6BFF"
+        opacity={0.1}
+      />
+      <Circle
+        cx={width * 0.93}
+        cy={height * 0.64}
+        r={160}
+        fill="#31B7FF"
+        opacity={0.08}
+      />
+      <Line
+        x1={0}
+        y1={lowY}
+        x2={width}
+        y2={lowY}
+        stroke="#B8F34A"
+        strokeWidth={1.5}
+        strokeDasharray="8 9"
+        opacity={0.45}
+      />
+      <SvgText
+        x={18}
+        y={lowY - 10}
+        fill="#B8F34A"
+        fontSize={10}
+        fontWeight="700"
+        letterSpacing={1.4}
+      >
         LOW ZONE
       </SvgText>
-      <Rect x={0} y={0} width={width} height={dangerY} fill="#FF3B5C" opacity={0.12} />
-      <Line x1={0} y1={dangerY} x2={width} y2={dangerY} stroke="#FF6B5E" strokeWidth={2} opacity={0.9} />
-      <SvgText x={width - 18} y={dangerY - 10} fill="#FF9A8D" fontSize={10} fontWeight="700" textAnchor="end" letterSpacing={1.2}>
+      <Rect
+        x={0}
+        y={0}
+        width={width}
+        height={dangerY}
+        fill="#FF3B5C"
+        opacity={0.12}
+      />
+      <Line
+        x1={0}
+        y1={dangerY}
+        x2={width}
+        y2={dangerY}
+        stroke="#FF6B5E"
+        strokeWidth={2}
+        opacity={0.9}
+      />
+      <SvgText
+        x={width - 18}
+        y={dangerY - 10}
+        fill="#FF9A8D"
+        fontSize={10}
+        fontWeight="700"
+        textAnchor="end"
+        letterSpacing={1.2}
+      >
         DANGER
       </SvgText>
       {visibleLedges.map((ledge) => {
@@ -153,11 +314,49 @@ function Playfield({ game, width, height, skin }: { game: GameState; width: numb
         const rightWidth = Math.max(0, ledge.x + ledge.width - holeEnd);
         return (
           <G key={ledge.id}>
-            <Rect x={ledge.x - 5} y={y + 6} width={ledge.width + 10} height={LEDGE_HEIGHT + 8} rx={6} fill="#070D25" opacity={0.36} />
-            <Rect x={ledge.x} y={y} width={leftWidth} height={LEDGE_HEIGHT} rx={5} fill={ledge.color} />
-            <Rect x={holeEnd} y={y} width={rightWidth} height={LEDGE_HEIGHT} rx={5} fill={ledge.color} />
-            <Rect x={ledge.x} y={y} width={leftWidth} height={4} rx={2} fill="url(#ledge)" opacity={0.72} />
-            <Rect x={holeEnd} y={y} width={rightWidth} height={4} rx={2} fill="url(#ledge)" opacity={0.72} />
+            <Rect
+              x={ledge.x - 5}
+              y={y + 6}
+              width={ledge.width + 10}
+              height={LEDGE_HEIGHT + 8}
+              rx={6}
+              fill="#070D25"
+              opacity={0.36}
+            />
+            <Rect
+              x={ledge.x}
+              y={y}
+              width={leftWidth}
+              height={LEDGE_HEIGHT}
+              rx={5}
+              fill={ledge.color}
+            />
+            <Rect
+              x={holeEnd}
+              y={y}
+              width={rightWidth}
+              height={LEDGE_HEIGHT}
+              rx={5}
+              fill={ledge.color}
+            />
+            <Rect
+              x={ledge.x}
+              y={y}
+              width={leftWidth}
+              height={4}
+              rx={2}
+              fill="url(#ledge)"
+              opacity={0.72}
+            />
+            <Rect
+              x={holeEnd}
+              y={y}
+              width={rightWidth}
+              height={4}
+              rx={2}
+              fill="url(#ledge)"
+              opacity={0.72}
+            />
           </G>
         );
       })}
@@ -168,29 +367,81 @@ function Playfield({ game, width, height, skin }: { game: GameState; width: numb
         return (
           <G key={powerUp.id}>
             <Circle cx={powerUp.x} cy={y} r={27} fill={color} opacity={0.16} />
-            <Circle cx={powerUp.x} cy={y} r={18} fill={color} stroke="#FFF4D6" strokeWidth={2} />
+            <Circle
+              cx={powerUp.x}
+              cy={y}
+              r={18}
+              fill={color}
+              stroke="#FFF4D6"
+              strokeWidth={2}
+            />
             {isClear ? (
               <G>
-                <Line x1={powerUp.x - 10} y1={y - 8} x2={powerUp.x + 10} y2={y - 8} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
-                <Line x1={powerUp.x - 10} y1={y} x2={powerUp.x + 10} y2={y} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
-                <Line x1={powerUp.x - 10} y1={y + 8} x2={powerUp.x + 10} y2={y + 8} stroke="#4C236B" strokeWidth={3} strokeLinecap="round" />
-                <Path d={`M${powerUp.x - 11} ${y + 12} L${powerUp.x + 11} ${y - 12}`} stroke="#FFF4D6" strokeWidth={3} strokeLinecap="round" />
+                <Line
+                  x1={powerUp.x - 10}
+                  y1={y - 8}
+                  x2={powerUp.x + 10}
+                  y2={y - 8}
+                  stroke="#4C236B"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <Line
+                  x1={powerUp.x - 10}
+                  y1={y}
+                  x2={powerUp.x + 10}
+                  y2={y}
+                  stroke="#4C236B"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <Line
+                  x1={powerUp.x - 10}
+                  y1={y + 8}
+                  x2={powerUp.x + 10}
+                  y2={y + 8}
+                  stroke="#4C236B"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <Path
+                  d={`M${powerUp.x - 11} ${y + 12} L${powerUp.x + 11} ${y - 12}`}
+                  stroke="#FFF4D6"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
               </G>
             ) : (
-              <Path d={`M${powerUp.x + 4} ${y - 12} L${powerUp.x - 5} ${y - 1} L${powerUp.x + 1} ${y - 1} L${powerUp.x - 5} ${y + 12} L${powerUp.x + 10} ${y - 5} L${powerUp.x + 4} ${y - 5}Z`} fill="#9A6511" />
+              <Path
+                d={`M${powerUp.x + 4} ${y - 12} L${powerUp.x - 5} ${y - 1} L${powerUp.x + 1} ${y - 1} L${powerUp.x - 5} ${y + 12} L${powerUp.x + 10} ${y - 5} L${powerUp.x + 4} ${y - 5}Z`}
+                fill="#9A6511"
+              />
             )}
           </G>
         );
       })}
-      <Football x={game.player.x} y={game.player.y - game.cameraY} rotation={game.player.rotation} boost={boost} radius={game.player.radius} skin={skin} />
+      <Football
+        x={game.player.x}
+        y={game.player.y - game.cameraY}
+        rotation={game.player.rotation}
+        boost={boost}
+        radius={game.player.radius}
+        skin={skin}
+      />
     </Svg>
   );
 }
 
-function Pill({ children, color = "#A8B2D8" }: { children: React.ReactNode; color?: string }) {
+function Pill({
+  children,
+  color = "#A8B2D8",
+}: {
+  children: React.ReactNode;
+  color?: string;
+}) {
   return (
     <View style={[styles.pill, { borderColor: `${color}55` }]}>
-      <Text style={[styles.pillText, { color }]}>{children}</Text>
+      <GameText style={[styles.pillText, { color }]}>{children}</GameText>
     </View>
   );
 }
@@ -204,14 +455,18 @@ export default function HomeScreen() {
     };
   }, []);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const musicPlayer = useAudioPlayer(require("../../assets/audio/fast-drop-theme.mp3"));
+  const musicPlayer = useAudioPlayer(
+    require("../../assets/audio/fast-drop-theme.mp3"),
+  );
   const rollPlayer = useAudioPlayer(require("../../assets/audio/roll.wav"));
   const landPlayer = useAudioPlayer(require("../../assets/audio/land.wav"));
   const pickupPlayer = useAudioPlayer(require("../../assets/audio/pickup.wav"));
   const clearPlayer = useAudioPlayer(require("../../assets/audio/clear.wav"));
   const pausePlayer = useAudioPlayer(require("../../assets/audio/pause.wav"));
   const resumePlayer = useAudioPlayer(require("../../assets/audio/resume.wav"));
-  const gameoverPlayer = useAudioPlayer(require("../../assets/audio/gameover.wav"));
+  const gameoverPlayer = useAudioPlayer(
+    require("../../assets/audio/gameover.wav"),
+  );
   const menuPlayer = useAudioPlayer(require("../../assets/audio/menu.wav"));
   const gameRef = useRef<GameState | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -226,9 +481,14 @@ export default function HomeScreen() {
   const [bankPoints, setBankPoints] = useState(0);
   const [selectedBallId, setSelectedBallId] = useState("classic");
   const [controlMode, setControlMode] = useState<ControlMode>("tilt");
-  const [sensorStatus, setSensorStatus] = useState<SensorStatus>(Platform.OS === "web" ? "android-only" : "checking");
+  const [sensorStatus, setSensorStatus] = useState<SensorStatus>(
+    Platform.OS === "web" ? "android-only" : "checking",
+  );
   const [tiltLevel, setTiltLevel] = useState(0);
-  const [playfield, setPlayfield] = useState({ width: windowWidth, height: windowHeight });
+  const [playfield, setPlayfield] = useState({
+    width: windowWidth,
+    height: windowHeight,
+  });
   const [notice, setNotice] = useState("");
   const { user, isAuthenticated } = useAuth();
   const setNameMutation = trpc.profile.setName.useMutation();
@@ -254,30 +514,44 @@ export default function HomeScreen() {
       const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
       const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
       setBankPoints(seededPoints);
-      if (seededPoints !== persistedPoints) AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(() => undefined);
+      if (seededPoints !== persistedPoints)
+        AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(
+          () => undefined,
+        );
       if (selectedValue) setSelectedBallId(selectedValue);
-      if (controlValue === "tilt" || controlValue === "arrows") setControlMode(controlValue);
+      if (controlValue === "tilt" || controlValue === "arrows")
+        setControlMode(controlValue);
     });
     return () => {
       mountedRef.current = false;
     };
   }, [musicPlayer]);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    Promise.all([AsyncStorage.getItem(POINTS_BANK_KEY), AsyncStorage.getItem(SELECTED_BALL_KEY), AsyncStorage.getItem(CONTROL_MODE_KEY)]).then(([pointsValue, selectedValue, controlValue]) => {
-      if (!active) return;
-      const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
-      const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
-      setBankPoints(seededPoints);
-      if (seededPoints !== persistedPoints) AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(() => undefined);
-      if (selectedValue) setSelectedBallId(selectedValue);
-      if (controlValue === "tilt" || controlValue === "arrows") setControlMode(controlValue);
-    });
-    return () => {
-      active = false;
-    };
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      Promise.all([
+        AsyncStorage.getItem(POINTS_BANK_KEY),
+        AsyncStorage.getItem(SELECTED_BALL_KEY),
+        AsyncStorage.getItem(CONTROL_MODE_KEY),
+      ]).then(([pointsValue, selectedValue, controlValue]) => {
+        if (!active) return;
+        const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
+        const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
+        setBankPoints(seededPoints);
+        if (seededPoints !== persistedPoints)
+          AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(
+            () => undefined,
+          );
+        if (selectedValue) setSelectedBallId(selectedValue);
+        if (controlValue === "tilt" || controlValue === "arrows")
+          setControlMode(controlValue);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   useEffect(() => {
     let subscription: { remove: () => void } | undefined;
@@ -297,7 +571,8 @@ export default function HomeScreen() {
 
         const existingPermission = await Accelerometer.getPermissionsAsync();
         if (!existingPermission.granted) {
-          const requestedPermission = await Accelerometer.requestPermissionsAsync();
+          const requestedPermission =
+            await Accelerometer.requestPermissionsAsync();
           if (!requestedPermission.granted || cancelled) {
             if (mountedRef.current) setSensorStatus("unavailable");
             return;
@@ -323,37 +598,55 @@ export default function HomeScreen() {
     };
   }, []);
 
-  const setManualSteer = useCallback((value: number) => {
-    manualTiltRef.current = value;
-    if (controlMode === "arrows") tiltRef.current = value;
-  }, [controlMode]);
+  const setManualSteer = useCallback(
+    (value: number) => {
+      manualTiltRef.current = value;
+      if (controlMode === "arrows") tiltRef.current = value;
+    },
+    [controlMode],
+  );
 
   const toggleControlMode = useCallback(() => {
     const nextMode: ControlMode = controlMode === "tilt" ? "arrows" : "tilt";
     setControlMode(nextMode);
-    tiltRef.current = nextMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
+    tiltRef.current =
+      nextMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
     AsyncStorage.setItem(CONTROL_MODE_KEY, nextMode).catch(() => undefined);
   }, [controlMode]);
 
   useEffect(() => {
-    if (!isAuthenticated || !user || user.name === "Dale Kay" || setNameMutation.isPending) return;
+    if (
+      !isAuthenticated ||
+      !user ||
+      user.name === "Dale Kay" ||
+      setNameMutation.isPending
+    )
+      return;
     setNameMutation.mutate({ name: "Dale Kay" });
   }, [isAuthenticated, setNameMutation, user]);
 
-  const saveBest = useCallback((score: number) => {
-    if (score <= bestScore) return;
-    setBestScore(score);
-    AsyncStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score))).catch(() => undefined);
-  }, [bestScore]);
+  const saveBest = useCallback(
+    (score: number) => {
+      if (score <= bestScore) return;
+      setBestScore(score);
+      AsyncStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score))).catch(
+        () => undefined,
+      );
+    },
+    [bestScore],
+  );
 
-  const playEffect = useCallback((player: { seekTo: (seconds: number) => void; play: () => void }) => {
-    try {
-      player.seekTo(0);
-      player.play();
-    } catch {
-      // Audio is optional; gameplay continues silently when unavailable.
-    }
-  }, []);
+  const playEffect = useCallback(
+    (player: { seekTo: (seconds: number) => void; play: () => void }) => {
+      try {
+        player.seekTo(0);
+        player.play();
+      } catch {
+        // Audio is optional; gameplay continues silently when unavailable.
+      }
+    },
+    [],
+  );
 
   const startRun = useCallback(() => {
     const nextGame = createInitialGame(playfield.width, playfield.height);
@@ -368,26 +661,52 @@ export default function HomeScreen() {
     playEffect(menuPlayer);
     playEffect(rollPlayer);
     lastFrameRef.current = null;
-  }, [menuPlayer, musicPlayer, playEffect, playfield.height, playfield.width, rollPlayer]);
+  }, [
+    menuPlayer,
+    musicPlayer,
+    playEffect,
+    playfield.height,
+    playfield.width,
+    rollPlayer,
+  ]);
 
-  const endRun = useCallback((score: number) => {
-    saveBest(score);
-    const earned = Math.max(0, Math.floor(score));
-    setBankPoints((previous) => {
-      const next = previous + earned;
-      AsyncStorage.setItem(POINTS_BANK_KEY, String(next)).catch(() => undefined);
-      return next;
-    });
-    musicPlayer.pause();
-    playEffect(landPlayer);
-    playEffect(gameoverPlayer);
-    if (isAuthenticated) {
-      submitScoreMutation.mutate({ score: Math.floor(score), level: gameRef.current?.level ?? 1 });
-    }
-    setPhase("gameover");
-    setNotice("The ball reached the danger line.");
-    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-  }, [gameoverPlayer, isAuthenticated, landPlayer, musicPlayer, playEffect, saveBest, submitScoreMutation]);
+  const endRun = useCallback(
+    (score: number) => {
+      saveBest(score);
+      const earned = Math.max(0, Math.floor(score));
+      setBankPoints((previous) => {
+        const next = previous + earned;
+        AsyncStorage.setItem(POINTS_BANK_KEY, String(next)).catch(
+          () => undefined,
+        );
+        return next;
+      });
+      musicPlayer.pause();
+      playEffect(landPlayer);
+      playEffect(gameoverPlayer);
+      if (isAuthenticated) {
+        submitScoreMutation.mutate({
+          score: Math.floor(score),
+          level: gameRef.current?.level ?? 1,
+        });
+      }
+      setPhase("gameover");
+      setNotice("The ball reached the danger line.");
+      if (Platform.OS !== "web")
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
+          () => undefined,
+        );
+    },
+    [
+      gameoverPlayer,
+      isAuthenticated,
+      landPlayer,
+      musicPlayer,
+      playEffect,
+      saveBest,
+      submitScoreMutation,
+    ],
+  );
 
   useEffect(() => {
     if (phase !== "playing") {
@@ -402,24 +721,45 @@ export default function HomeScreen() {
       lastFrameRef.current = timestamp;
       const current = gameRef.current;
       if (current) {
-        const tilt = controlMode === "tilt" ? sensorTiltRef.current : manualTiltRef.current;
-        const result = stepGame(current, tilt, dt, playfield.width, playfield.height);
-        const stageIntensity = Math.min(0.34, 0.16 + ((result.state.level - 1) / 99) * 0.18);
+        const tilt =
+          controlMode === "tilt"
+            ? sensorTiltRef.current
+            : manualTiltRef.current;
+        const result = stepGame(
+          current,
+          tilt,
+          dt,
+          playfield.width,
+          playfield.height,
+        );
+        const stageIntensity = Math.min(
+          0.34,
+          0.16 + ((result.state.level - 1) / 99) * 0.18,
+        );
         musicPlayer.volume = stageIntensity;
         gameRef.current = result.state;
         setGame(result.state);
         if (result.event === "powerup") {
           playEffect(pickupPlayer);
           setNotice("SMALL + FAST!");
-          if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+          if (Platform.OS !== "web")
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+              () => undefined,
+            );
         } else if (result.event === "clear") {
           playEffect(clearPlayer);
           setNotice("FOUR LEDGES CLEARED!");
-          if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Success,
+            ).catch(() => undefined);
         } else if (result.event === "gameover") {
           endRun(result.state.score);
           return;
-        } else if (result.state.powerUntil <= result.state.elapsed && current.powerUntil > current.elapsed) {
+        } else if (
+          result.state.powerUntil <= result.state.elapsed &&
+          current.powerUntil > current.elapsed
+        ) {
           setNotice("");
         }
       }
@@ -430,7 +770,17 @@ export default function HomeScreen() {
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [clearPlayer, controlMode, endRun, musicPlayer, pickupPlayer, playEffect, phase, playfield.height, playfield.width]);
+  }, [
+    clearPlayer,
+    controlMode,
+    endRun,
+    musicPlayer,
+    pickupPlayer,
+    playEffect,
+    phase,
+    playfield.height,
+    playfield.width,
+  ]);
 
   const togglePause = useCallback(() => {
     if (phase === "paused") {
@@ -446,70 +796,142 @@ export default function HomeScreen() {
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width > 0 && height > 0 && (width !== playfield.width || height !== playfield.height)) {
+    if (
+      width > 0 &&
+      height > 0 &&
+      (width !== playfield.width || height !== playfield.height)
+    ) {
       setPlayfield({ width, height });
     }
   };
 
-  const currentGame = game ?? (phase === "title" ? createInitialGame(playfield.width, playfield.height, 7) : null);
+  const currentGame =
+    game ??
+    (phase === "title"
+      ? createInitialGame(playfield.width, playfield.height, 7)
+      : null);
   const isLive = phase === "playing" || phase === "paused";
   const compactMenu = playfield.height < 900 || playfield.width < 380;
   const narrowMenu = playfield.width < 360;
   const tinyMenu = playfield.height < 760;
 
   return (
-    <ScreenContainer edges={["top", "bottom", "left", "right"]} containerClassName="bg-[#101936]" safeAreaClassName="bg-[#101936]">
+    <ScreenContainer
+      edges={["top", "bottom", "left", "right"]}
+      containerClassName="bg-[#101936]"
+      safeAreaClassName="bg-[#101936]"
+    >
       <View style={styles.root} onLayout={onLayout}>
-        {currentGame ? <Playfield game={currentGame} width={playfield.width} height={playfield.height} skin={getBallSkin(selectedBallId)} /> : null}
+        {currentGame ? (
+          <Playfield
+            game={currentGame}
+            width={playfield.width}
+            height={playfield.height}
+            skin={getBallSkin(selectedBallId)}
+          />
+        ) : null}
 
         {isLive ? (
           <View style={[styles.hud, { pointerEvents: "box-none" }]}>
             <View style={styles.hudRow}>
               <View>
-                <Text style={styles.hudLabel}>SCORE</Text>
-                <Text style={styles.scoreText}>{formatScore(currentGame?.score ?? 0)}</Text>
+                <GameText style={styles.hudLabel}>SCORE</GameText>
+                <GameText style={styles.scoreText}>
+                  {formatScore(currentGame?.score ?? 0)}
+                </GameText>
               </View>
               <View style={styles.hudRight}>
-                <Pill color={isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "#B8F34A" : "#A8B2D8"}>
-                  {isInLowZone(currentGame ?? createInitialGame(1, 1), playfield.height) ? "LOW ZONE +" : "KEEP DROPPING"}
+                <Pill
+                  color={
+                    isInLowZone(
+                      currentGame ?? createInitialGame(1, 1),
+                      playfield.height,
+                    )
+                      ? "#B8F34A"
+                      : "#A8B2D8"
+                  }
+                >
+                  {isInLowZone(
+                    currentGame ?? createInitialGame(1, 1),
+                    playfield.height,
+                  )
+                    ? "LOW ZONE +"
+                    : "KEEP DROPPING"}
                 </Pill>
                 <Pressable style={styles.pauseButton} onPress={togglePause}>
-                  <Text style={styles.pauseText}>{phase === "paused" ? "▶" : "Ⅱ"}</Text>
+                  <GameText style={styles.pauseText}>
+                    {phase === "paused" ? "▶" : "Ⅱ"}
+                  </GameText>
                 </Pressable>
               </View>
             </View>
             <View style={styles.speedRow}>
-              <Text style={styles.speedLabel}>SCROLL {Math.round(currentGame?.scrollSpeed ?? 0)} PX/S</Text>
-              {isBoostActive(currentGame ?? createInitialGame(1, 1)) ? <Text style={styles.boostText}>⚡ {getRemainingBoostSeconds(currentGame ?? createInitialGame(1, 1)).toFixed(1)}S</Text> : null}
+              <GameText style={styles.speedLabel}>
+                SCROLL {Math.round(currentGame?.scrollSpeed ?? 0)} PX/S
+              </GameText>
+              {isBoostActive(currentGame ?? createInitialGame(1, 1)) ? (
+                <GameText style={styles.boostText}>
+                  ⚡{" "}
+                  {getRemainingBoostSeconds(
+                    currentGame ?? createInitialGame(1, 1),
+                  ).toFixed(1)}
+                  S
+                </GameText>
+              ) : null}
             </View>
           </View>
         ) : null}
 
         {notice && phase === "playing" ? (
           <View style={[styles.notice, { pointerEvents: "none" }]}>
-            <Text style={styles.noticeText}>{notice}</Text>
+            <GameText style={styles.noticeText}>{notice}</GameText>
           </View>
         ) : null}
 
         {isLive ? (
           <View style={styles.controlDock}>
             <Pressable onPress={toggleControlMode} style={styles.tiltStatus}>
-              <Text style={styles.sensorHint}>
-                {controlMode === "tilt" ? (sensorStatus === "ready" ? "TILT TO STEER · TAP FOR ARROWS" : sensorStatus === "android-only" ? "ANDROID TILT · TAP FOR ARROWS" : "CONNECTING TILT · TAP FOR ARROWS") : "ARROWS ACTIVE · TAP FOR TILT"}
-              </Text>
+              <GameText style={styles.sensorHint}>
+                {controlMode === "tilt"
+                  ? sensorStatus === "ready"
+                    ? "TILT TO STEER · TAP FOR ARROWS"
+                    : sensorStatus === "android-only"
+                      ? "ANDROID TILT · TAP FOR ARROWS"
+                      : "CONNECTING TILT · TAP FOR ARROWS"
+                  : "ARROWS ACTIVE · TAP FOR TILT"}
+              </GameText>
               {controlMode === "tilt" ? (
                 <View style={styles.tiltTrack}>
-                  <View style={[styles.tiltCenter, { left: `${50 + tiltLevel * 42}%` }]} />
+                  <View
+                    style={[
+                      styles.tiltCenter,
+                      { left: `${50 + tiltLevel * 42}%` },
+                    ]}
+                  />
                 </View>
               ) : null}
             </Pressable>
             {controlMode === "arrows" ? (
               <View style={styles.arrowRow}>
-                <Pressable onPressIn={() => setManualSteer(-1)} onPressOut={() => setManualSteer(0)} style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowButtonPressed]}>
-                  <Text style={styles.arrowText}>←</Text>
+                <Pressable
+                  onPressIn={() => setManualSteer(-1)}
+                  onPressOut={() => setManualSteer(0)}
+                  style={({ pressed }) => [
+                    styles.arrowButton,
+                    pressed && styles.arrowButtonPressed,
+                  ]}
+                >
+                  <GameText style={styles.arrowText}>←</GameText>
                 </Pressable>
-                <Pressable onPressIn={() => setManualSteer(1)} onPressOut={() => setManualSteer(0)} style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowButtonPressed]}>
-                  <Text style={styles.arrowText}>→</Text>
+                <Pressable
+                  onPressIn={() => setManualSteer(1)}
+                  onPressOut={() => setManualSteer(0)}
+                  style={({ pressed }) => [
+                    styles.arrowButton,
+                    pressed && styles.arrowButtonPressed,
+                  ]}
+                >
+                  <GameText style={styles.arrowText}>→</GameText>
                 </Pressable>
               </View>
             ) : null}
@@ -517,51 +939,147 @@ export default function HomeScreen() {
         ) : null}
 
         {phase === "title" ? (
-          <View style={[styles.overlay, compactMenu && styles.overlayCompact, narrowMenu && styles.overlayNarrow, tinyMenu && styles.overlayTiny]}>
-            <View style={[styles.brandMark, compactMenu && styles.brandMarkCompact]}>
-              <Text style={styles.brandBall}>◈</Text>
+          <View
+            style={[
+              styles.overlay,
+              compactMenu && styles.overlayCompact,
+              narrowMenu && styles.overlayNarrow,
+              tinyMenu && styles.overlayTiny,
+            ]}
+          >
+            <View
+              style={[styles.brandMark, compactMenu && styles.brandMarkCompact]}
+            >
+              <GameText style={styles.brandBall}>◈</GameText>
             </View>
-            <Text style={[styles.kicker, compactMenu && styles.kickerCompact]}>NEON STADIUM ARCADE</Text>
-            <Text style={[styles.title, compactMenu && styles.titleCompact]}>FAST{`\n`}DROP</Text>
-            <Text style={[styles.subtitle, compactMenu && styles.subtitleCompact]}>One way down. Fast choices. Chase the drop.</Text>
-            <View style={[styles.titleCard, compactMenu && styles.titleCardCompact, narrowMenu && styles.titleCardNarrow]}>
-              <Text style={styles.cardTitle}>HOW TO PLAY</Text>
-              <Text style={[styles.cardBody, compactMenu && styles.cardBodyCompact, narrowMenu && styles.cardBodyNarrow]}>Ten straight ledges wait below. Each hole shifts position, so steer into every opening to keep dropping. Falling through holes is safe — only getting stuck at the top ends the run.</Text>
+            <GameText
+              style={[styles.kicker, compactMenu && styles.kickerCompact]}
+            >
+              NEON STADIUM ARCADE
+            </GameText>
+            <GameText
+              style={[styles.title, compactMenu && styles.titleCompact]}
+            >
+              FAST{`\n`}DROP
+            </GameText>
+            <GameText
+              style={[styles.subtitle, compactMenu && styles.subtitleCompact]}
+            >
+              One way down. Fast choices. Chase the drop.
+            </GameText>
+            <View
+              style={[
+                styles.titleCard,
+                compactMenu && styles.titleCardCompact,
+                narrowMenu && styles.titleCardNarrow,
+              ]}
+            >
+              <GameText style={styles.cardTitle}>HOW TO PLAY</GameText>
+              <GameText
+                style={[
+                  styles.cardBody,
+                  compactMenu && styles.cardBodyCompact,
+                  narrowMenu && styles.cardBodyNarrow,
+                ]}
+              >
+                Ten straight ledges wait below. Each hole shifts position, so
+                steer into every opening to keep dropping. Falling through holes
+                is safe — only getting stuck at the top ends the run.
+              </GameText>
               <View style={styles.cardStats}>
-                <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{formatScore(bestScore)}</Text></View>
-                <View><Text style={styles.statLabel}>CONTROL</Text><Text style={styles.statValue}>{sensorStatus === "ready" ? "TILT" : sensorStatus === "android-only" ? "ANDROID" : "CHECK"}</Text></View>
+                <View>
+                  <GameText style={styles.statLabel}>BEST</GameText>
+                  <GameText style={styles.statValue}>
+                    {formatScore(bestScore)}
+                  </GameText>
+                </View>
+                <View>
+                  <GameText style={styles.statLabel}>CONTROL</GameText>
+                  <GameText style={styles.statValue}>
+                    {sensorStatus === "ready"
+                      ? "TILT"
+                      : sensorStatus === "android-only"
+                        ? "ANDROID"
+                        : "CHECK"}
+                  </GameText>
+                </View>
               </View>
             </View>
-            <View style={[styles.pointsCard, compactMenu && styles.compactPanel]}>
+            <View
+              style={[styles.pointsCard, compactMenu && styles.compactPanel]}
+            >
               <View>
-                <Text style={styles.cardTitle}>BANKED POINTS</Text>
-                <Text style={styles.bankValue}>{bankPoints} PTS</Text>
+                <GameText style={styles.cardTitle}>BANKED POINTS</GameText>
+                <GameText style={styles.bankValue}>{bankPoints} PTS</GameText>
               </View>
-              <Pressable onPress={() => router.push("/shop")} style={({ pressed }) => [styles.shopButton, pressed && styles.shopButtonPressed]}>
-                <Text style={styles.shopButtonText}>BALL SHOP</Text>
-                <Text style={styles.shopButtonArrow}>→</Text>
+              <Pressable
+                onPress={() => router.push("/shop")}
+                style={({ pressed }) => [
+                  styles.shopButton,
+                  pressed && styles.shopButtonPressed,
+                ]}
+              >
+                <GameText style={styles.shopButtonText}>BALL SHOP</GameText>
+                <GameText style={styles.shopButtonArrow}>→</GameText>
               </Pressable>
             </View>
-            <View style={[styles.accountCard, compactMenu && styles.compactPanel, narrowMenu && styles.accountCardNarrow]}>
+            <View
+              style={[
+                styles.accountCard,
+                compactMenu && styles.compactPanel,
+                narrowMenu && styles.accountCardNarrow,
+              ]}
+            >
               <View style={styles.accountCopy}>
-                <Text style={styles.cardTitle}>PLAYER ACCOUNT</Text>
-                <Text style={[styles.accountName, narrowMenu && styles.accountNameNarrow]}>{isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}</Text>
-                <Text style={[styles.accountHint, narrowMenu && styles.accountHintNarrow]}>{isAuthenticated ? "WORLD SCORE SYNC ON" : "SIGN IN TO JOIN THE WORLD BOARD"}</Text>
+                <GameText style={styles.cardTitle}>PLAYER ACCOUNT</GameText>
+                <GameText
+                  style={[
+                    styles.accountName,
+                    narrowMenu && styles.accountNameNarrow,
+                  ]}
+                >
+                  {isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}
+                </GameText>
+                <GameText
+                  style={[
+                    styles.accountHint,
+                    narrowMenu && styles.accountHintNarrow,
+                  ]}
+                >
+                  {isAuthenticated
+                    ? "WORLD SCORE SYNC ON"
+                    : "SIGN IN TO JOIN THE WORLD BOARD"}
+                </GameText>
               </View>
               <View style={styles.accountActions}>
                 {!isAuthenticated ? (
-                  <Pressable onPress={() => startOAuthLogin()} style={styles.smallActionButton}>
-                    <Text style={styles.smallActionText}>SIGN IN</Text>
+                  <Pressable
+                    onPress={() => startOAuthLogin()}
+                    style={styles.smallActionButton}
+                  >
+                    <GameText style={styles.smallActionText}>SIGN IN</GameText>
                   </Pressable>
                 ) : null}
-                <Pressable onPress={() => router.push("/leaderboard")} style={styles.smallActionButton}>
-                  <Text style={styles.smallActionText}>LEADERBOARD</Text>
+                <Pressable
+                  onPress={() => router.push("/leaderboard")}
+                  style={styles.smallActionButton}
+                >
+                  <GameText style={styles.smallActionText}>
+                    LEADERBOARD
+                  </GameText>
                 </Pressable>
               </View>
             </View>
-            <Pressable onPress={startRun} style={({ pressed }) => [styles.primaryButton, compactMenu && styles.primaryButtonCompact, pressed && styles.primaryButtonPressed]}>
-              <Text style={styles.primaryButtonText}>PLAY NOW</Text>
-              <Text style={styles.primaryButtonArrow}>→</Text>
+            <Pressable
+              onPress={startRun}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                compactMenu && styles.primaryButtonCompact,
+                pressed && styles.primaryButtonPressed,
+              ]}
+            >
+              <GameText style={styles.primaryButtonText}>PLAY NOW</GameText>
+              <GameText style={styles.primaryButtonArrow}>→</GameText>
             </Pressable>
           </View>
         ) : null}
@@ -569,18 +1087,45 @@ export default function HomeScreen() {
         {phase === "paused" ? (
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalKicker}>RUN PAUSED</Text>
-              <Text style={styles.modalTitle}>Take a breath.</Text>
-              <Text style={styles.modalBody}>Your football is waiting exactly where you left it.</Text>
-              <Pressable onPress={() => { playEffect(resumePlayer); musicPlayer.play(); setPhase("playing"); }} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>RESUME</Text>
-                <Text style={styles.primaryButtonArrow}>→</Text>
+              <GameText style={styles.modalKicker}>RUN PAUSED</GameText>
+              <GameText style={styles.modalTitle}>Take a breath.</GameText>
+              <GameText style={styles.modalBody}>
+                Your football is waiting exactly where you left it.
+              </GameText>
+              <Pressable
+                onPress={() => {
+                  playEffect(resumePlayer);
+                  musicPlayer.play();
+                  setPhase("playing");
+                }}
+                style={styles.primaryButton}
+              >
+                <GameText style={styles.primaryButtonText}>RESUME</GameText>
+                <GameText style={styles.primaryButtonArrow}>→</GameText>
               </Pressable>
-              <Pressable onPress={() => { playEffect(menuPlayer); startRun(); }} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>RESTART RUN</Text>
+              <Pressable
+                onPress={() => {
+                  playEffect(menuPlayer);
+                  startRun();
+                }}
+                style={styles.secondaryButton}
+              >
+                <GameText style={styles.secondaryButtonText}>
+                  RESTART RUN
+                </GameText>
               </Pressable>
-              <Pressable onPress={() => { playEffect(menuPlayer); musicPlayer.pause(); setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>QUIT TO MENU</Text>
+              <Pressable
+                onPress={() => {
+                  playEffect(menuPlayer);
+                  musicPlayer.pause();
+                  setPhase("title");
+                  setNotice("");
+                }}
+                style={styles.secondaryButton}
+              >
+                <GameText style={styles.secondaryButtonText}>
+                  QUIT TO MENU
+                </GameText>
               </Pressable>
             </View>
           </View>
@@ -589,26 +1134,54 @@ export default function HomeScreen() {
         {phase === "gameover" ? (
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
-              <View style={styles.gameoverBadge}><Text style={styles.gameoverBadgeText}>RUN ENDED</Text></View>
-              <Text style={styles.modalTitle}>Too high.</Text>
-              <Text style={styles.modalBody}>{notice || "The ball reached the danger line."}</Text>
+              <View style={styles.gameoverBadge}>
+                <GameText style={styles.gameoverBadgeText}>RUN ENDED</GameText>
+              </View>
+              <GameText style={styles.modalTitle}>Too high.</GameText>
+              <GameText style={styles.modalBody}>
+                {notice || "The ball reached the danger line."}
+              </GameText>
               <View style={styles.resultRow}>
-                <View><Text style={styles.statLabel}>SCORE</Text><Text style={styles.resultScore}>{formatScore(game?.score ?? 0)}</Text></View>
-                <View><Text style={styles.statLabel}>BEST</Text><Text style={styles.resultScore}>{formatScore(bestScore)}</Text></View>
-                <View><Text style={styles.statLabel}>BANK</Text><Text style={styles.resultScore}>{bankPoints}</Text></View>
+                <View>
+                  <GameText style={styles.statLabel}>SCORE</GameText>
+                  <GameText style={styles.resultScore}>
+                    {formatScore(game?.score ?? 0)}
+                  </GameText>
+                </View>
+                <View>
+                  <GameText style={styles.statLabel}>BEST</GameText>
+                  <GameText style={styles.resultScore}>
+                    {formatScore(bestScore)}
+                  </GameText>
+                </View>
+                <View>
+                  <GameText style={styles.statLabel}>BANK</GameText>
+                  <GameText style={styles.resultScore}>{bankPoints}</GameText>
+                </View>
               </View>
               <Pressable onPress={startRun} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>DROP AGAIN</Text>
-                <Text style={styles.primaryButtonArrow}>↻</Text>
+                <GameText style={styles.primaryButtonText}>DROP AGAIN</GameText>
+                <GameText style={styles.primaryButtonArrow}>↻</GameText>
               </Pressable>
-              <Pressable onPress={() => { playEffect(menuPlayer); setPhase("title"); setNotice(""); }} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>RETURN TO MENU</Text>
+              <Pressable
+                onPress={() => {
+                  playEffect(menuPlayer);
+                  setPhase("title");
+                  setNotice("");
+                }}
+                style={styles.secondaryButton}
+              >
+                <GameText style={styles.secondaryButtonText}>
+                  RETURN TO MENU
+                </GameText>
               </Pressable>
             </View>
           </View>
         ) : null}
 
-        {!currentGame && phase !== "title" ? <ActivityIndicator color="#FFE45E" /> : null}
+        {!currentGame && phase !== "title" ? (
+          <ActivityIndicator color="#FFE45E" />
+        ) : null}
       </View>
     </ScreenContainer>
   );
@@ -617,36 +1190,159 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#101936", overflow: "hidden" },
   hud: { position: "absolute", top: 18, left: 20, right: 20, zIndex: 5 },
-  hudRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  hudRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
   hudRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  hudLabel: { color: "#A8B2D8", fontSize: 10, fontWeight: "800", letterSpacing: 2 },
-  scoreText: { color: "#FFF4D6", fontSize: 28, fontWeight: "900", letterSpacing: 1 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: "#101936CC" },
+  hudLabel: {
+    color: "#A8B2D8",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 2,
+  },
+  scoreText: {
+    color: "#FFF4D6",
+    fontSize: 28,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  pill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    backgroundColor: "#101936CC",
+  },
   pillText: { fontSize: 10, fontWeight: "800", letterSpacing: 1.1 },
-  pauseButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 19, borderWidth: 1, borderColor: "#A8B2D866", backgroundColor: "#101936DD" },
+  pauseButton: {
+    width: 38,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "#A8B2D866",
+    backgroundColor: "#101936DD",
+  },
   pauseText: { color: "#FFF4D6", fontSize: 17, fontWeight: "800" },
-  speedRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
-  speedLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
-  boostText: { color: "#FFE45E", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  notice: { position: "absolute", top: "39%", alignSelf: "center", backgroundColor: "#FFE45E", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, zIndex: 8, transform: [{ rotate: "-4deg" }] },
-  noticeText: { color: "#101936", fontWeight: "900", fontSize: 13, letterSpacing: 1.4 },
-  controlDock: { position: "absolute", left: 20, right: 20, bottom: 20, alignItems: "center", zIndex: 7 },
+  speedRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  speedLabel: {
+    color: "#A8B2D8",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+  boostText: {
+    color: "#FFE45E",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  notice: {
+    position: "absolute",
+    top: "39%",
+    alignSelf: "center",
+    backgroundColor: "#FFE45E",
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    zIndex: 8,
+    transform: [{ rotate: "-4deg" }],
+  },
+  noticeText: {
+    color: "#101936",
+    fontWeight: "900",
+    fontSize: 13,
+    letterSpacing: 1.4,
+  },
+  controlDock: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    bottom: 20,
+    alignItems: "center",
+    zIndex: 7,
+  },
   arrowRow: { flexDirection: "row", gap: 28, marginTop: 10 },
-  arrowButton: { width: 72, height: 48, borderRadius: 16, backgroundColor: "#FF6B5E", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#FFF4D655" },
+  arrowButton: {
+    width: 72,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "#FF6B5E",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#FFF4D655",
+  },
   arrowButtonPressed: { opacity: 0.76, transform: [{ scale: 0.95 }] },
   arrowText: { color: "#101936", fontSize: 28, fontWeight: "900" },
-  tiltStatus: { alignItems: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: "#101936CC", borderWidth: 1, borderColor: "#FFFFFF22" },
-  tiltTrack: { position: "relative", width: 160, height: 4, borderRadius: 2, backgroundColor: "#A8B2D855", marginTop: 8 },
-  tiltCenter: { position: "absolute", left: 75, top: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: "#31B7FF", shadowColor: "#31B7FF", shadowOpacity: 0.8, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
-  sensorHint: { color: "#FFF4D6", fontSize: 10, fontWeight: "900", letterSpacing: 1.4 },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, backgroundColor: "#101936E8", zIndex: 10 },
-  overlayCompact: { justifyContent: "flex-start", paddingTop: 10, paddingBottom: 10 },
+  tiltStatus: {
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: "#101936CC",
+    borderWidth: 1,
+    borderColor: "#FFFFFF22",
+  },
+  tiltTrack: {
+    position: "relative",
+    width: 160,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#A8B2D855",
+    marginTop: 8,
+  },
+  tiltCenter: {
+    position: "absolute",
+    left: 75,
+    top: -3,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#31B7FF",
+    shadowColor: "#31B7FF",
+    shadowOpacity: 0.8,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 5,
+  },
+  sensorHint: {
+    color: "#FFF4D6",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    backgroundColor: "#101936E8",
+    zIndex: 10,
+  },
+  overlayCompact: {
+    justifyContent: "flex-start",
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
   overlayNarrow: { paddingHorizontal: 16 },
   overlayTiny: { paddingTop: 6, paddingBottom: 6 },
   brandMarkCompact: { width: 48, height: 48, borderRadius: 15 },
   kickerCompact: { marginTop: 10, fontSize: 8, letterSpacing: 2.2 },
   titleCompact: { fontSize: 38, lineHeight: 36, marginTop: 4 },
-  subtitleCompact: { fontSize: 11, lineHeight: 15, marginTop: 6, maxWidth: 280 },
+  subtitleCompact: {
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 6,
+    maxWidth: 280,
+  },
   titleCardCompact: { padding: 12, marginTop: 10, borderRadius: 16 },
   cardBodyCompact: { fontSize: 11, lineHeight: 15, marginTop: 5 },
   compactPanel: { padding: 10, marginTop: 7, borderRadius: 15 },
@@ -655,44 +1351,253 @@ const styles = StyleSheet.create({
   cardBodyNarrow: { fontSize: 12, lineHeight: 17 },
   accountCardNarrow: { paddingHorizontal: 10 },
   accountHintNarrow: { fontSize: 8, letterSpacing: 0.5 },
-  brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: "#31B7FF", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }], shadowColor: "#31B7FF", shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
-  brandBall: { color: "#FFF4D6", fontSize: 37, fontWeight: "900", transform: [{ rotate: "12deg" }] },
-  kicker: { color: "#B8F34A", fontSize: 10, fontWeight: "900", letterSpacing: 2.8, marginTop: 22 },
-  title: { color: "#FFF4D6", fontSize: 52, lineHeight: 48, fontWeight: "900", letterSpacing: -1.5, textAlign: "center", marginTop: 10 },
-  subtitle: { color: "#A8B2D8", fontSize: 14, lineHeight: 20, textAlign: "center", marginTop: 12 },
-  titleCard: { width: "100%", maxWidth: 370, padding: 18, borderRadius: 22, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 25 },
-  cardTitle: { color: "#31B7FF", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
+  brandMark: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: "#31B7FF",
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "-12deg" }],
+    shadowColor: "#31B7FF",
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 9,
+  },
+  brandBall: {
+    color: "#FFF4D6",
+    fontSize: 37,
+    fontWeight: "900",
+    transform: [{ rotate: "12deg" }],
+  },
+  kicker: {
+    color: "#B8F34A",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 2.8,
+    marginTop: 22,
+  },
+  title: {
+    color: "#FFF4D6",
+    fontSize: 52,
+    lineHeight: 48,
+    fontWeight: "900",
+    letterSpacing: -1.5,
+    textAlign: "center",
+    marginTop: 10,
+  },
+  subtitle: {
+    color: "#A8B2D8",
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 12,
+  },
+  titleCard: {
+    width: "100%",
+    maxWidth: 370,
+    padding: 18,
+    borderRadius: 22,
+    backgroundColor: "#1B2750F2",
+    borderWidth: 1,
+    borderColor: "#FFFFFF18",
+    marginTop: 25,
+  },
+  cardTitle: {
+    color: "#31B7FF",
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
   cardBody: { color: "#FFF4D6", fontSize: 14, lineHeight: 21, marginTop: 8 },
   cardStats: { flexDirection: "row", gap: 36, marginTop: 16 },
-  pointsCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  accountCard: { width: "100%", maxWidth: 370, padding: 14, borderRadius: 20, backgroundColor: "#1B2750F2", borderWidth: 1, borderColor: "#FFFFFF18", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  pointsCard: {
+    width: "100%",
+    maxWidth: 370,
+    padding: 14,
+    borderRadius: 20,
+    backgroundColor: "#1B2750F2",
+    borderWidth: 1,
+    borderColor: "#FFFFFF18",
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  accountCard: {
+    width: "100%",
+    maxWidth: 370,
+    padding: 14,
+    borderRadius: 20,
+    backgroundColor: "#1B2750F2",
+    borderWidth: 1,
+    borderColor: "#FFFFFF18",
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   accountCopy: { flex: 1 },
-  accountName: { color: "#FFF4D6", fontSize: 16, fontWeight: "900", letterSpacing: 0.4, marginTop: 4 },
+  accountName: {
+    color: "#FFF4D6",
+    fontSize: 16,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    marginTop: 4,
+  },
   accountNameNarrow: { fontSize: 14 },
-  accountHint: { color: "#A8B2D8", fontSize: 9, fontWeight: "800", letterSpacing: 1, marginTop: 4 },
+  accountHint: {
+    color: "#A8B2D8",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1,
+    marginTop: 4,
+  },
   accountActions: { alignItems: "flex-end", gap: 7 },
-  smallActionButton: { borderRadius: 11, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: "#31B7FF" },
-  smallActionText: { color: "#101936", fontSize: 9, fontWeight: "900", letterSpacing: 0.9 },
-  bankValue: { color: "#FFE45E", fontSize: 18, fontWeight: "900", letterSpacing: 1, marginTop: 3 },
-  shopButton: { borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: "#31B7FF", flexDirection: "row", alignItems: "center", gap: 8 },
+  smallActionButton: {
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    backgroundColor: "#31B7FF",
+  },
+  smallActionText: {
+    color: "#101936",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.9,
+  },
+  bankValue: {
+    color: "#FFE45E",
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: 1,
+    marginTop: 3,
+  },
+  shopButton: {
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    backgroundColor: "#31B7FF",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   shopButtonPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
-  shopButtonText: { color: "#101936", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  shopButtonText: {
+    color: "#101936",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
   shopButtonArrow: { color: "#101936", fontSize: 18, fontWeight: "900" },
-  statLabel: { color: "#A8B2D8", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
-  statValue: { color: "#FFE45E", fontSize: 17, fontWeight: "900", marginTop: 3 },
-  primaryButton: { width: "100%", maxWidth: 370, marginTop: 18, borderRadius: 17, backgroundColor: "#FF6B5E", paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: "#FF6B5E", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 8 },
+  statLabel: {
+    color: "#A8B2D8",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
+  statValue: {
+    color: "#FFE45E",
+    fontSize: 17,
+    fontWeight: "900",
+    marginTop: 3,
+  },
+  primaryButton: {
+    width: "100%",
+    maxWidth: 370,
+    marginTop: 18,
+    borderRadius: 17,
+    backgroundColor: "#FF6B5E",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    shadowColor: "#FF6B5E",
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 8,
+  },
   primaryButtonPressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
-  primaryButtonText: { color: "#101936", fontSize: 14, fontWeight: "900", letterSpacing: 1.6 },
-  primaryButtonArrow: { color: "#101936", fontSize: 24, fontWeight: "800", lineHeight: 20 },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "#101936D9", alignItems: "center", justifyContent: "center", padding: 28, zIndex: 12 },
-  modalCard: { width: "100%", maxWidth: 370, backgroundColor: "#1B2750", borderRadius: 24, padding: 24, borderWidth: 1, borderColor: "#FFFFFF1C" },
-  modalKicker: { color: "#B8F34A", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
-  modalTitle: { color: "#FFF4D6", fontSize: 34, fontWeight: "900", marginTop: 7 },
+  primaryButtonText: {
+    color: "#101936",
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  primaryButtonArrow: {
+    color: "#101936",
+    fontSize: 24,
+    fontWeight: "800",
+    lineHeight: 20,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#101936D9",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+    zIndex: 12,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 370,
+    backgroundColor: "#1B2750",
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: "#FFFFFF1C",
+  },
+  modalKicker: {
+    color: "#B8F34A",
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  modalTitle: {
+    color: "#FFF4D6",
+    fontSize: 34,
+    fontWeight: "900",
+    marginTop: 7,
+  },
   modalBody: { color: "#A8B2D8", fontSize: 14, lineHeight: 21, marginTop: 8 },
-  secondaryButton: { paddingVertical: 15, alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: "#FFFFFF22", marginTop: 10 },
-  secondaryButtonText: { color: "#FFF4D6", fontSize: 12, fontWeight: "900", letterSpacing: 1.4 },
-  gameoverBadge: { alignSelf: "flex-start", backgroundColor: "#FF3B5C22", borderColor: "#FF3B5C88", borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  gameoverBadgeText: { color: "#FF8A9E", fontSize: 10, fontWeight: "900", letterSpacing: 1.5 },
+  secondaryButton: {
+    paddingVertical: 15,
+    alignItems: "center",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#FFFFFF22",
+    marginTop: 10,
+  },
+  secondaryButtonText: {
+    color: "#FFF4D6",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  gameoverBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "#FF3B5C22",
+    borderColor: "#FF3B5C88",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  gameoverBadgeText: {
+    color: "#FF8A9E",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
   resultRow: { flexDirection: "row", gap: 42, marginTop: 20, marginBottom: 2 },
-  resultScore: { color: "#FFE45E", fontSize: 28, fontWeight: "900", marginTop: 3 },
+  resultScore: {
+    color: "#FFE45E",
+    fontSize: 28,
+    fontWeight: "900",
+    marginTop: 3,
+  },
 });

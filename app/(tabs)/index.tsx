@@ -41,8 +41,10 @@ import {
   DANGER_RATIO,
   formatScore,
   getRemainingBoostSeconds,
+  getRemainingSlowSeconds,
   isBoostActive,
   isInLowZone,
+  isSlowActive,
   mapAccelerometerToSteer,
   LEDGE_HEIGHT,
   PLAYER_RADIUS,
@@ -362,7 +364,8 @@ function Playfield({
       {visiblePowerUps.map((powerUp) => {
         const y = powerUp.y - game.cameraY;
         const isClear = powerUp.kind === "clear";
-        const color = isClear ? "#D48CFF" : "#FFE45E";
+        const isSlow = powerUp.kind === "slow";
+        const color = isClear ? "#D48CFF" : isSlow ? "#5BE7FF" : "#FFE45E";
         return (
           <G key={powerUp.id}>
             <Circle cx={powerUp.x} cy={y} r={27} fill={color} opacity={0.16} />
@@ -408,6 +411,26 @@ function Playfield({
                   stroke="#FFF4D6"
                   strokeWidth={3}
                   strokeLinecap="round"
+                />
+              </G>
+            ) : isSlow ? (
+              <G>
+                <Line
+                  x1={powerUp.x}
+                  y1={y - 10}
+                  x2={powerUp.x}
+                  y2={y + 8}
+                  stroke="#075985"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                />
+                <Path
+                  d={`M${powerUp.x - 9} ${y + 2} L${powerUp.x} ${y + 12} L${powerUp.x + 9} ${y + 2}`}
+                  fill="none"
+                  stroke="#075985"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               </G>
             ) : (
@@ -752,6 +775,13 @@ export default function HomeScreen() {
             Haptics.notificationAsync(
               Haptics.NotificationFeedbackType.Success,
             ).catch(() => undefined);
+        } else if (result.event === "slow") {
+          playEffect(pickupPlayer);
+          setNotice("SCREEN SLOWED FOR 5 SECONDS!");
+          if (Platform.OS !== "web")
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+              () => undefined,
+            );
         } else if (result.event === "gameover") {
           endRun(result.state.score);
           return;
@@ -872,6 +902,15 @@ export default function HomeScreen() {
                 <GameText style={styles.boostText}>
                   ⚡{" "}
                   {getRemainingBoostSeconds(
+                    currentGame ?? createInitialGame(1, 1),
+                  ).toFixed(1)}
+                  S
+                </GameText>
+              ) : null}
+              {isSlowActive(currentGame ?? createInitialGame(1, 1)) ? (
+                <GameText style={styles.slowText}>
+                  ↓{" "}
+                  {getRemainingSlowSeconds(
                     currentGame ?? createInitialGame(1, 1),
                   ).toFixed(1)}
                   S
@@ -1244,6 +1283,12 @@ const styles = StyleSheet.create({
   },
   boostText: {
     color: "#FFE45E",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  slowText: {
+    color: "#5BE7FF",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1,

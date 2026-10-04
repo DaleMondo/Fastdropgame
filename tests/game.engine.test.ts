@@ -10,7 +10,9 @@ import {
   OPENING_LEDGE_COUNT,
   PICKUP_FALL_INTERVAL,
   PLAYER_RADIUS,
+  SLOWDOWN_DURATION,
   isBoostActive,
+  isSlowActive,
   mapAccelerometerToSteer,
   stepGame,
 } from "../lib/game/engine";
@@ -24,31 +26,55 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps.length).toBeGreaterThan(2);
     expect(first.powerUps[0].kind).toBe("speed");
     expect(first.powerUps[1].kind).toBe("clear");
-    expect(first.powerUps[0].y).toBe(first.ledges[PICKUP_FALL_INTERVAL - 1].y - PLAYER_RADIUS - 18);
-    expect(first.powerUps[1].y).toBe(first.ledges[PICKUP_FALL_INTERVAL * 2 - 1].y - PLAYER_RADIUS - 18);
-    expect(first.powerUps[0].x < first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart || first.powerUps[0].x > first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart + first.ledges[PICKUP_FALL_INTERVAL - 1].gapWidth).toBe(true);
+    expect(first.powerUps[2].kind).toBe("slow");
+    expect(first.powerUps[0].y).toBe(
+      first.ledges[PICKUP_FALL_INTERVAL - 1].y - PLAYER_RADIUS - 18,
+    );
+    expect(first.powerUps[1].y).toBe(
+      first.ledges[PICKUP_FALL_INTERVAL * 2 - 1].y - PLAYER_RADIUS - 18,
+    );
+    expect(
+      first.powerUps[0].x < first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart ||
+        first.powerUps[0].x >
+          first.ledges[PICKUP_FALL_INTERVAL - 1].gapStart +
+            first.ledges[PICKUP_FALL_INTERVAL - 1].gapWidth,
+    ).toBe(true);
     expect(first.ledges[0]).toEqual(second.ledges[0]);
     expect(first.ledges[0].gapWidth).toBeGreaterThanOrEqual(42);
     expect(first.scrollSpeed).toBe(getBaseScrollSpeed(0));
     expect(first.scrollSpeed).toBeLessThan(40);
-    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(OPENING_LEDGE_COUNT);
-    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT).every((ledge) => ledge.x === 0 && ledge.width === 360)).toBe(true);
+    expect(first.ledges.slice(0, OPENING_LEDGE_COUNT)).toHaveLength(
+      OPENING_LEDGE_COUNT,
+    );
+    expect(
+      first.ledges
+        .slice(0, OPENING_LEDGE_COUNT)
+        .every((ledge) => ledge.x === 0 && ledge.width === 360),
+    ).toBe(true);
     expect(first.ledges[1].y - first.ledges[0].y).toBeLessThan(70);
     for (let index = 1; index < OPENING_LEDGE_COUNT; index += 1) {
-      const previousCenter = first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
-      const currentCenter = first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
-      expect(Math.abs(currentCenter - previousCenter)).toBeGreaterThanOrEqual(48);
+      const previousCenter =
+        first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
+      const currentCenter =
+        first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
+      expect(Math.abs(currentCenter - previousCenter)).toBeGreaterThanOrEqual(
+        48,
+      );
     }
     for (let left = 0; left < OPENING_LEDGE_COUNT; left += 1) {
-      const leftCenter = first.ledges[left].gapStart + first.ledges[left].gapWidth / 2;
+      const leftCenter =
+        first.ledges[left].gapStart + first.ledges[left].gapWidth / 2;
       for (let right = left + 1; right < OPENING_LEDGE_COUNT; right += 1) {
-        const rightCenter = first.ledges[right].gapStart + first.ledges[right].gapWidth / 2;
+        const rightCenter =
+          first.ledges[right].gapStart + first.ledges[right].gapWidth / 2;
         expect(Math.abs(rightCenter - leftCenter)).toBeGreaterThan(0.5);
       }
     }
     for (let index = 1; index < OPENING_LEDGE_COUNT; index += 1) {
-      const previousCenter = first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
-      const currentCenter = first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
+      const previousCenter =
+        first.ledges[index - 1].gapStart + first.ledges[index - 1].gapWidth / 2;
+      const currentCenter =
+        first.ledges[index].gapStart + first.ledges[index].gapWidth / 2;
       expect(previousCenter < 180).not.toBe(currentCenter < 180);
     }
   });
@@ -61,7 +87,13 @@ describe("Ledge Drop game engine", () => {
   it("accelerates the scroll as a run continues", () => {
     const initial = createInitialGame(360, 720, 5);
     const early = stepGame(initial, 0, 0.2, 360, 720).state;
-    const later = stepGame({ ...early, elapsed: 32, distance: 1400 }, 0, 0.2, 360, 720).state;
+    const later = stepGame(
+      { ...early, elapsed: 32, distance: 1400 },
+      0,
+      0.2,
+      360,
+      720,
+    ).state;
 
     expect(getLevelForDistance(0)).toBe(1);
     expect(getLevelForDistance(99)).toBe(1);
@@ -69,10 +101,12 @@ describe("Ledge Drop game engine", () => {
     expect(getLevelForDistance(20000)).toBe(100);
     expect(getLevelScrollSpeed(1)).toBeLessThan(getLevelScrollSpeed(50));
     expect(getLevelScrollSpeed(50)).toBeLessThan(getLevelScrollSpeed(100));
-    expect(getLevelScrollSpeed(100)).toBeLessThan(560);
+    expect(getLevelScrollSpeed(100)).toBeLessThan(330);
     expect(later.level).toBeGreaterThan(early.level);
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
-    expect(later.ledges[0].color).toBe(getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length]);
+    expect(later.ledges[0].color).toBe(
+      getStagePalette(1)[later.ledges[0].id % getStagePalette(1).length],
+    );
     expect(later.score).toBeGreaterThan(early.score);
     expect(early.score).toBeCloseTo(0.1, 1);
   });
@@ -119,6 +153,29 @@ describe("Ledge Drop game engine", () => {
     expect(initial.powerUps[0].id).not.toBe(initial.powerUps[1].id);
   });
 
+  it("slows the screen for five seconds without changing ball movement", () => {
+    const initial = createInitialGame(360, 720, 12);
+    const target = initial.powerUps[2];
+    const collected = stepGame(
+      {
+        ...initial,
+        player: { ...initial.player, x: target.x, y: target.y },
+      },
+      0,
+      0.016,
+      360,
+      720,
+    ).state;
+
+    expect(isSlowActive(collected)).toBe(true);
+    expect(collected.slowUntil - collected.elapsed).toBeCloseTo(
+      SLOWDOWN_DURATION,
+      1,
+    );
+    expect(collected.player.radius).toBe(PLAYER_RADIUS);
+    expect(collected.scrollSpeed).toBeLessThan(initial.scrollSpeed);
+  });
+
   it("drops through a hole even when the ball crosses it at boosted speed", () => {
     const initial = createInitialGame(360, 720, 19);
     const targetLedge = initial.ledges[0];
@@ -128,7 +185,10 @@ describe("Ledge Drop game engine", () => {
       ...initial,
       elapsed: 1,
       powerUntil: 10,
-      ledges: [{ ...targetLedge, y: 360, gapStart, gapWidth }, ...initial.ledges.slice(1)],
+      ledges: [
+        { ...targetLedge, y: 360, gapStart, gapWidth },
+        ...initial.ledges.slice(1),
+      ],
       player: {
         ...initial.player,
         x: gapStart - 15,

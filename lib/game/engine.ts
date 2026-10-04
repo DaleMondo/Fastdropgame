@@ -47,7 +47,8 @@ export type GameState = {
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
 export const MAX_LEVEL = 100;
 export const LEVEL_DISTANCE = 100;
-export const PICKUP_FALL_INTERVAL = 10;
+// One collectible every eight ledges is a 25% increase over the previous ten.
+export const PICKUP_FALL_INTERVAL = 8;
 export const STAGE_PALETTES = [
   ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"],
   ["#5BE7FF", "#FF8A65", "#D8FF62", "#B08CFF"],

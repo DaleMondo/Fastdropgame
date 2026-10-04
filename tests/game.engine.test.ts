@@ -23,7 +23,7 @@ describe("Ledge Drop game engine", () => {
     const second = createInitialGame(360, 720, 42);
 
     expect(first.ledges.length).toBeGreaterThan(10);
-    expect(first.powerUps.length).toBeGreaterThan(2);
+    expect(first.powerUps).toHaveLength(8);
     expect(first.powerUps[0].kind).toBe("speed");
     expect(first.powerUps[1].kind).toBe("clear");
     expect(first.powerUps[2].kind).toBe("slow");

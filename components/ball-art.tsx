@@ -28,7 +28,13 @@ export function BallArt({
   const objectId = ball.id;
 
   return (
-    <G transform={`scale(${artScale}) translate(-50 -50)`}>
+    <G
+      transform={
+        artScale === undefined
+          ? undefined
+          : `scale(${artScale}) translate(-50 -50)`
+      }
+    >
       <Circle
         cx={50}
         cy={50}

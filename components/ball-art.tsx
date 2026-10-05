@@ -7,7 +7,13 @@ import type { BallSkin } from "@/lib/game/shop";
  * Shared 100x100 artwork used by the shop previews and live gameplay.
  * The caller supplies the surrounding SVG scale/position.
  */
-export function BallArt({ ball }: { ball: BallSkin }) {
+export function BallArt({
+  ball,
+  artScale = 1,
+}: {
+  ball: BallSkin;
+  artScale?: number;
+}) {
   const faceIds = new Set([
     "berry",
     "sunset",
@@ -22,7 +28,7 @@ export function BallArt({ ball }: { ball: BallSkin }) {
   const objectId = ball.id;
 
   return (
-    <G>
+    <G transform={`scale(${artScale}) translate(-50 -50)`}>
       <Circle
         cx={50}
         cy={50}

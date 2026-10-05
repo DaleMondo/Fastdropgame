@@ -34,6 +34,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 
+import { BallArt } from "@/components/ball-art";
 import { GameText } from "@/components/game-text";
 import { ScreenContainer } from "@/components/screen-container";
 import { getBallSkin, type BallSkin } from "@/lib/game/shop";
@@ -99,106 +100,7 @@ function Football({
         </G>
       ) : null}
       <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
-      <Circle
-        r={PLAYER_RADIUS}
-        fill={skin.outer}
-        stroke={skin.accent}
-        strokeWidth={2.5}
-      />
-      {skin.shape === "baseball" ? (
-        <G>
-          <Path
-            d="M-12-9 Q0 0 12 9"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2.3}
-            strokeDasharray="3 3"
-          />
-          <Path
-            d="M-12 9 Q0 0 12-9"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2.3}
-            strokeDasharray="3 3"
-          />
-        </G>
-      ) : skin.shape === "bowling" ? (
-        <G>
-          <Circle cx={-5} cy={-5} r={2.8} fill={skin.accent} />
-          <Circle cx={2} cy={-7} r={2.8} fill={skin.accent} />
-          <Circle cx={0} cy={1} r={2.8} fill={skin.accent} />
-        </G>
-      ) : skin.shape === "tennis" ? (
-        <G>
-          <Path
-            d="M-12-8 Q0 0 12 8"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2}
-          />
-          <Path
-            d="M-12 8 Q0 0 12-8"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2}
-          />
-        </G>
-      ) : skin.shape === "pattern" ? (
-        <G>
-          <Path
-            d="M-15-4 Q-5-15 6-8 T15 2"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={3}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M-13 8 Q-3-3 8 5"
-            fill="none"
-            stroke={skin.inner}
-            strokeWidth={3}
-            strokeLinecap="round"
-          />
-          <Circle cx={-5} cy={5} r={2.5} fill={skin.accent} />
-        </G>
-      ) : (
-        <G>
-          <Path d="M-13-5 Q0-17 14-5 Q7 3 0 13 Q-8 4-13-5Z" fill={skin.inner} />
-          <Path
-            d="M-11-6 Q-3-13 11-7"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M-3-13 L2 2"
-            fill="none"
-            stroke={skin.accent}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={-6}
-            y1={-10}
-            x2={0}
-            y2={-11}
-            stroke={skin.accent}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={-5}
-            y1={-6}
-            x2={1}
-            y2={-7}
-            stroke={skin.accent}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-          <Circle cx={-6} cy={-10} r={2.5} fill={skin.accent} opacity={0.75} />
-        </G>
-      )}
+      <BallArt ball={skin} />
     </G>
   );
 }

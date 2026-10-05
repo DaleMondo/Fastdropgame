@@ -2,8 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, Ellipse, G, Line, Path } from "react-native-svg";
+import Svg, { Ellipse } from "react-native-svg";
 
+import { BallArt } from "@/components/ball-art";
 import { GameText } from "@/components/game-text";
 import { ScreenContainer } from "@/components/screen-container";
 import { BALL_CATALOG, purchaseBall, type BallSkin } from "@/lib/game/shop";
@@ -17,129 +18,7 @@ function BallGraphic({ ball, size = 58 }: { ball: BallSkin; size?: number }) {
   return (
     <View style={[styles.ballPreview, { width: size, height: size }]}>
       <Svg width={size} height={size} viewBox="0 0 100 100">
-        <Circle
-          cx="50"
-          cy="50"
-          r="45"
-          fill={ball.outer}
-          stroke={ball.accent}
-          strokeWidth="4"
-        />
-        {ball.shape === "football" ? (
-          <G>
-            <Path
-              d="M16 42 Q50 12 84 42 Q73 73 50 86 Q26 72 16 42Z"
-              fill={ball.inner}
-              opacity="0.9"
-            />
-            <Path
-              d="M25 34 Q50 19 75 34"
-              fill="none"
-              stroke={ball.accent}
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-            <Line
-              x1="50"
-              y1="25"
-              x2="50"
-              y2="70"
-              stroke={ball.accent}
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <Line
-              x1="42"
-              y1="36"
-              x2="58"
-              y2="36"
-              stroke={ball.accent}
-              strokeWidth="3"
-            />
-            <Line
-              x1="41"
-              y1="45"
-              x2="59"
-              y2="45"
-              stroke={ball.accent}
-              strokeWidth="3"
-            />
-            <Line
-              x1="40"
-              y1="54"
-              x2="60"
-              y2="54"
-              stroke={ball.accent}
-              strokeWidth="3"
-            />
-          </G>
-        ) : null}
-        {ball.shape === "baseball" ? (
-          <G>
-            <Path
-              d="M20 26 Q48 48 20 74"
-              fill="none"
-              stroke={ball.accent}
-              strokeWidth="5"
-              strokeDasharray="5 5"
-            />
-            <Path
-              d="M80 26 Q52 48 80 74"
-              fill="none"
-              stroke={ball.accent}
-              strokeWidth="5"
-              strokeDasharray="5 5"
-            />
-          </G>
-        ) : null}
-        {ball.shape === "bowling" ? (
-          <G>
-            <Circle cx="38" cy="34" r="7" fill={ball.accent} />
-            <Circle cx="57" cy="30" r="7" fill={ball.accent} />
-            <Circle cx="50" cy="48" r="7" fill={ball.accent} />
-            <Path
-              d="M20 68 Q50 84 80 68"
-              fill="none"
-              stroke={ball.inner}
-              strokeWidth="5"
-              opacity="0.7"
-            />
-          </G>
-        ) : null}
-        {ball.shape === "tennis" ? (
-          <G>
-            <Path
-              d="M24 16 Q63 34 76 64 Q82 77 72 86"
-              fill="none"
-              stroke={ball.accent}
-              strokeWidth="6"
-            />
-            <Path
-              d="M76 14 Q38 34 25 64 Q19 77 29 86"
-              fill="none"
-              stroke={ball.accent}
-              strokeWidth="6"
-            />
-          </G>
-        ) : null}
-        {ball.shape === "pattern" ? (
-          <G>
-            <Path
-              d="M7 36 L94 8 M5 62 L96 34 M10 88 L100 60"
-              stroke={ball.inner}
-              strokeWidth="12"
-              opacity="0.9"
-            />
-            <Path
-              d="M14 16 L86 88 M-4 38 L60 102"
-              stroke={ball.accent}
-              strokeWidth="5"
-              opacity="0.85"
-            />
-            <Circle cx="28" cy="26" r="6" fill={ball.accent} />
-            <Circle cx="73" cy="72" r="6" fill={ball.accent} />
-          </G>
-        ) : null}
+        <BallArt ball={ball} />
         <Ellipse
           cx="38"
           cy="26"

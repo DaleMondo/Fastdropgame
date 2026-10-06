@@ -9,7 +9,7 @@ import type { BallSkin } from "@/lib/game/shop";
  */
 export function BallArt({
   ball,
-  artScale = 1,
+  artScale,
 }: {
   ball: BallSkin;
   artScale?: number;

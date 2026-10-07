@@ -41,6 +41,12 @@ const env = {
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
+  owner: "kaydales-team",
+  extra: {
+    eas: {
+      projectId: "40e4ea29-2f7d-4481-adb0-4b9c660a423e",
+    },
+  },
   version: "1.0.1",
   orientation: "portrait",
   icon: "./assets/images/icon.png",

@@ -41,7 +41,7 @@ const env = {
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
-  owner: "kaydales-team",
+  owner: "kayDale",
   extra: {
     eas: {
       projectId: "40e4ea29-2f7d-4481-adb0-4b9c660a423e",

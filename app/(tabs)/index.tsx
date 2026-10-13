@@ -43,6 +43,7 @@ import {
   formatScore,
   getRemainingBoostSeconds,
   getRemainingSlowSeconds,
+  isBombActive,
   isBoostActive,
   isInLowZone,
   isSlowActive,
@@ -118,9 +119,10 @@ function Playfield({
 }) {
   const dangerY = height * DANGER_RATIO;
   const lowY = height * 0.72;
+  const bombActive = isBombActive(game);
   const visibleLedges = game.ledges.filter((ledge) => {
     const y = ledge.y - game.cameraY;
-    return y > -40 && y < height + 50;
+    return !bombActive && y > -40 && y < height + 50;
   });
   const visiblePowerUps = game.powerUps.filter((powerUp) => {
     const y = powerUp.y - game.cameraY;
@@ -267,7 +269,14 @@ function Playfield({
         const y = powerUp.y - game.cameraY;
         const isClear = powerUp.kind === "clear";
         const isSlow = powerUp.kind === "slow";
-        const color = isClear ? "#D48CFF" : isSlow ? "#5BE7FF" : "#FFE45E";
+        const isBomb = powerUp.kind === "bomb";
+        const color = isBomb
+          ? "#FF4D5E"
+          : isClear
+            ? "#D48CFF"
+            : isSlow
+              ? "#5BE7FF"
+              : "#FFE45E";
         return (
           <G key={powerUp.id}>
             <Circle cx={powerUp.x} cy={y} r={27} fill={color} opacity={0.16} />
@@ -279,7 +288,26 @@ function Playfield({
               stroke="#FFF4D6"
               strokeWidth={2}
             />
-            {isClear ? (
+            {isBomb ? (
+              <G>
+                <Circle cx={powerUp.x} cy={y + 3} r={11} fill="#171526" />
+                <Path
+                  d={`M${powerUp.x - 8} ${y - 7} C${powerUp.x - 15} ${y - 16} ${powerUp.x - 2} ${y - 18} ${powerUp.x + 2} ${y - 11}`}
+                  fill="none"
+                  stroke="#171526"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <Path
+                  d={`M${powerUp.x + 1} ${y - 13} L${powerUp.x + 7} ${y - 19} M${powerUp.x + 3} ${y - 12} L${powerUp.x + 11} ${y - 14}`}
+                  stroke="#FFE45E"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <Circle cx={powerUp.x - 4} cy={y + 1} r={2.5} fill="#FF6B5E" />
+                <Circle cx={powerUp.x + 4} cy={y + 8} r={2} fill="#FF6B5E" />
+              </G>
+            ) : isClear ? (
               <G>
                 <Line
                   x1={powerUp.x - 10}
@@ -344,6 +372,72 @@ function Playfield({
           </G>
         );
       })}
+      {bombActive ? (
+        <G>
+          <Rect width={width} height={height} fill="#FF4D3D" opacity={0.2} />
+          <Circle
+            cx={width / 2}
+            cy={height / 2}
+            r={Math.min(width, height) * 0.22}
+            fill="#FFE45E"
+            opacity={0.26}
+          />
+          <Circle
+            cx={width / 2}
+            cy={height / 2}
+            r={Math.min(width, height) * 0.12}
+            fill="#FFF4D6"
+            opacity={0.45}
+          />
+          <Line
+            x1={width * 0.18}
+            y1={height * 0.24}
+            x2={width * 0.38}
+            y2={height * 0.39}
+            stroke="#FFE45E"
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={width * 0.82}
+            y1={height * 0.24}
+            x2={width * 0.62}
+            y2={height * 0.39}
+            stroke="#FFE45E"
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={width * 0.16}
+            y1={height * 0.76}
+            x2={width * 0.38}
+            y2={height * 0.61}
+            stroke="#FFE45E"
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={width * 0.84}
+            y1={height * 0.76}
+            x2={width * 0.62}
+            y2={height * 0.61}
+            stroke="#FFE45E"
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+          <SvgText
+            x={width / 2}
+            y={height * 0.55}
+            fill="#FFF4D6"
+            fontSize={28}
+            fontWeight="900"
+            textAnchor="middle"
+            letterSpacing={4}
+          >
+            BOOM!
+          </SvgText>
+        </G>
+      ) : null}
       <Football
         x={game.player.x}
         y={game.player.y - game.cameraY}
@@ -684,6 +778,13 @@ export default function HomeScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
               () => undefined,
             );
+        } else if (result.event === "bomb") {
+          playEffect(clearPlayer);
+          setNotice("BOOM! LEDGES CLEARED FOR 1 SECOND!");
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Success,
+            ).catch(() => undefined);
         } else if (result.event === "gameover") {
           endRun(result.state.score);
           return;

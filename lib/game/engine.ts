@@ -1,5 +1,11 @@
-export type GameEvent = "powerup" | "clear" | "slow" | "gameover" | null;
-export type PowerUpKind = "speed" | "clear" | "slow";
+export type GameEvent =
+  | "powerup"
+  | "clear"
+  | "slow"
+  | "bomb"
+  | "gameover"
+  | null;
+export type PowerUpKind = "speed" | "clear" | "slow" | "bomb";
 
 export type Ledge = {
   id: number;
@@ -42,6 +48,7 @@ export type GameState = {
   stage: number;
   level: number;
   slowUntil: number;
+  bombUntil: number;
 };
 
 export const PALETTE = ["#31B7FF", "#FF6B5E", "#B8F34A", "#8C6BFF"];
@@ -65,6 +72,7 @@ export const REMOVED_OPENING_LEDGE_COUNT = 3;
 export const DANGER_RATIO = 0.14;
 export const LOW_ZONE_RATIO = 0.72;
 export const SLOWDOWN_DURATION = 5;
+export const BOMB_DURATION = 1;
 
 export function getLevelForDistance(distance: number) {
   return Math.min(
@@ -220,8 +228,14 @@ function makePowerUp(
     y: ledge.y - PLAYER_RADIUS - 18,
     kind: (() => {
       const pickupCycle =
-        Math.floor((levelNumber - 1) / PICKUP_FALL_INTERVAL) % 3;
-      return pickupCycle === 0 ? "speed" : pickupCycle === 1 ? "clear" : "slow";
+        Math.floor((levelNumber - 1) / PICKUP_FALL_INTERVAL) % 4;
+      return pickupCycle === 0
+        ? "speed"
+        : pickupCycle === 1
+          ? "clear"
+          : pickupCycle === 2
+            ? "slow"
+            : "bomb";
     })(),
     taken: false,
   };
@@ -282,6 +296,7 @@ export function createInitialGame(
     scrollSpeed: getBaseScrollSpeed(0),
     powerUntil: 0,
     slowUntil: 0,
+    bombUntil: 0,
     stage: 0,
     level: 1,
     player: {
@@ -348,6 +363,7 @@ export function stepGame(
   const acceleration = clamp(tilt, -1, 1);
   const boostActive = state.powerUntil > nextElapsed;
   const slowActive = state.slowUntil > nextElapsed;
+  const bombActive = state.bombUntil > nextElapsed;
   const movementMultiplier = boostActive ? 1.92 : 1;
   const activeRadius = boostActive ? PLAYER_RADIUS * 0.68 : PLAYER_RADIUS;
   const level = getLevelForDistance(
@@ -403,7 +419,7 @@ export function stepGame(
     state.player.y + state.player.vy * safeDt + 0.5 * 1080 * safeDt * safeDt;
   let vy = state.player.vy + 1080 * safeDt;
 
-  for (const ledge of state.ledges) {
+  for (const ledge of bombActive ? [] : state.ledges) {
     const crossedTopSurface =
       previousY + activeRadius <= ledge.y && y + activeRadius >= ledge.y;
     const restingOnSurface =
@@ -432,6 +448,7 @@ export function stepGame(
   const distance = Math.max(state.distance, cameraY);
   let powerUntil = state.powerUntil;
   let slowUntil = state.slowUntil;
+  let bombUntil = state.bombUntil;
   let event: GameEvent = null;
   let clearRequested = false;
   const powerUps = state.powerUps.map((powerUp) => {
@@ -439,7 +456,8 @@ export function stepGame(
       !powerUp.taken &&
       Math.hypot(x - powerUp.x, y - powerUp.y) < PLAYER_RADIUS + 24
     ) {
-      score += powerUp.kind === "speed" ? 150 : 180;
+      score +=
+        powerUp.kind === "speed" ? 150 : powerUp.kind === "bomb" ? 220 : 180;
       if (powerUp.kind === "speed") {
         powerUntil = Math.max(powerUntil, nextElapsed + 5.2);
         event = "powerup";
@@ -447,8 +465,13 @@ export function stepGame(
         clearRequested = true;
         event = "clear";
       } else {
-        slowUntil = Math.max(slowUntil, nextElapsed + SLOWDOWN_DURATION);
-        event = "slow";
+        if (powerUp.kind === "slow") {
+          slowUntil = Math.max(slowUntil, nextElapsed + SLOWDOWN_DURATION);
+          event = "slow";
+        } else {
+          bombUntil = Math.max(bombUntil, nextElapsed + BOMB_DURATION);
+          event = "bomb";
+        }
       }
       return { ...powerUp, taken: true };
     }
@@ -474,6 +497,7 @@ export function stepGame(
     scrollSpeed,
     powerUntil,
     slowUntil,
+    bombUntil,
     ledges: nextLedges,
     powerUps,
     player: {
@@ -532,4 +556,12 @@ export function isSlowActive(state: GameState) {
 
 export function getRemainingSlowSeconds(state: GameState) {
   return Math.max(0, state.slowUntil - state.elapsed);
+}
+
+export function isBombActive(state: GameState) {
+  return state.bombUntil > state.elapsed;
+}
+
+export function getRemainingBombSeconds(state: GameState) {
+  return Math.max(0, state.bombUntil - state.elapsed);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createInitialGame,
+  BOMB_DURATION,
   getBaseScrollSpeed,
   getRemainingBoostSeconds,
   getLevelForDistance,
@@ -12,6 +13,7 @@ import {
   PLAYER_RADIUS,
   SLOWDOWN_DURATION,
   isBoostActive,
+  isBombActive,
   isSlowActive,
   mapAccelerometerToSteer,
   stepGame,
@@ -27,6 +29,7 @@ describe("Ledge Drop game engine", () => {
     expect(first.powerUps[0].kind).toBe("speed");
     expect(first.powerUps[1].kind).toBe("clear");
     expect(first.powerUps[2].kind).toBe("slow");
+    expect(first.powerUps[3].kind).toBe("bomb");
     expect(first.powerUps[0].y).toBe(
       first.ledges[PICKUP_FALL_INTERVAL - 1].y - PLAYER_RADIUS - 18,
     );
@@ -174,6 +177,32 @@ describe("Ledge Drop game engine", () => {
     );
     expect(collected.player.radius).toBe(PLAYER_RADIUS);
     expect(collected.scrollSpeed).toBeLessThan(initial.scrollSpeed);
+  });
+
+  it("blasts away ledge collisions for one second with the bomb pickup", () => {
+    const initial = createInitialGame(360, 720, 12);
+    const target = initial.powerUps[3];
+    const collected = stepGame(
+      {
+        ...initial,
+        player: { ...initial.player, x: target.x, y: target.y },
+      },
+      0,
+      0.016,
+      360,
+      720,
+    );
+
+    expect(collected.event).toBe("bomb");
+    expect(isBombActive(collected.state)).toBe(true);
+    expect(collected.state.bombUntil - collected.state.elapsed).toBeCloseTo(
+      BOMB_DURATION,
+      1,
+    );
+
+    const falling = stepGame(collected.state, 0, 0.05, 360, 720).state;
+    expect(falling.player.vy).toBeGreaterThan(0);
+    expect(falling.player.y).toBeGreaterThan(collected.state.player.y);
   });
 
   it("drops through a hole even when the ball crosses it at boosted speed", () => {

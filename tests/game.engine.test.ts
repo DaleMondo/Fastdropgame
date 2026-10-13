@@ -15,6 +15,7 @@ import {
   isBoostActive,
   isBombActive,
   isSlowActive,
+  MAX_SCROLL_SPEED,
   mapAccelerometerToSteer,
   stepGame,
 } from "../lib/game/engine";
@@ -104,7 +105,8 @@ describe("Ledge Drop game engine", () => {
     expect(getLevelForDistance(20000)).toBe(100);
     expect(getLevelScrollSpeed(1)).toBeLessThan(getLevelScrollSpeed(50));
     expect(getLevelScrollSpeed(50)).toBeLessThan(getLevelScrollSpeed(100));
-    expect(getLevelScrollSpeed(100)).toBeLessThan(330);
+    expect(getLevelScrollSpeed(100)).toBe(MAX_SCROLL_SPEED);
+    expect(getLevelScrollSpeed(100)).toBe(210);
     expect(later.level).toBeGreaterThan(early.level);
     expect(later.scrollSpeed).toBeGreaterThan(early.scrollSpeed);
     expect(later.ledges[0].color).toBe(

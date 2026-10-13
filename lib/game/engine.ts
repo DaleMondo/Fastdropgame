@@ -65,7 +65,7 @@ export const STAGE_PALETTES = [
   ["#F72585", "#4CC9F0", "#F9C74F", "#90BE6D"],
 ] as const;
 export const PLAYER_RADIUS = 13;
-export const MAX_SCROLL_SPEED = 300;
+export const MAX_SCROLL_SPEED = 210;
 export const LEDGE_HEIGHT = 9;
 export const OPENING_LEDGE_COUNT = 7;
 export const REMOVED_OPENING_LEDGE_COUNT = 3;

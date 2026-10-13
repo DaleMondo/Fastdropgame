@@ -24,7 +24,6 @@ import {
 import Svg, {
   Circle,
   Defs,
-  Ellipse,
   G,
   Line,
   LinearGradient,
@@ -100,7 +99,6 @@ function Football({
           />
         </G>
       ) : null}
-      <Ellipse cx={3} cy={17} rx={16} ry={5} fill="#070D25" opacity={0.4} />
       <BallArt ball={skin} artScale={PLAYER_RADIUS / 45} />
     </G>
   );

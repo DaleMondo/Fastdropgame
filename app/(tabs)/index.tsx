@@ -480,6 +480,9 @@ export default function HomeScreen() {
   const landPlayer = useAudioPlayer(require("../../assets/audio/land.wav"));
   const pickupPlayer = useAudioPlayer(require("../../assets/audio/pickup.wav"));
   const clearPlayer = useAudioPlayer(require("../../assets/audio/clear.wav"));
+  const explosionPlayer = useAudioPlayer(
+    require("../../assets/audio/explosion.wav"),
+  );
   const pausePlayer = useAudioPlayer(require("../../assets/audio/pause.wav"));
   const resumePlayer = useAudioPlayer(require("../../assets/audio/resume.wav"));
   const gameoverPlayer = useAudioPlayer(
@@ -779,7 +782,7 @@ export default function HomeScreen() {
               () => undefined,
             );
         } else if (result.event === "bomb") {
-          playEffect(clearPlayer);
+          playEffect(explosionPlayer);
           setNotice("BOOM! LEDGES CLEARED FOR 1 SECOND!");
           if (Platform.OS !== "web")
             Haptics.notificationAsync(
@@ -806,6 +809,7 @@ export default function HomeScreen() {
     clearPlayer,
     controlMode,
     endRun,
+    explosionPlayer,
     musicPlayer,
     pickupPlayer,
     playEffect,

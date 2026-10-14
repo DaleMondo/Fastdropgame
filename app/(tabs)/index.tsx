@@ -372,65 +372,108 @@ function Playfield({
       })}
       {bombActive ? (
         <G>
-          <Rect width={width} height={height} fill="#FF4D3D" opacity={0.2} />
+          <Rect width={width} height={height} fill="#FF2D55" opacity={0.32} />
           <Circle
             cx={width / 2}
             cy={height / 2}
-            r={Math.min(width, height) * 0.22}
+            r={Math.min(width, height) * 0.42}
+            fill="none"
+            stroke="#31B7FF"
+            strokeWidth={12}
+            opacity={0.42}
+          />
+          <Circle
+            cx={width / 2}
+            cy={height / 2}
+            r={Math.min(width, height) * 0.32}
+            fill="none"
+            stroke="#FF4D9D"
+            strokeWidth={10}
+            opacity={0.52}
+          />
+          <Circle
+            cx={width / 2}
+            cy={height / 2}
+            r={Math.min(width, height) * 0.29}
+            fill="#FF7A45"
+            opacity={0.4}
+          />
+          <Circle
+            cx={width / 2}
+            cy={height / 2}
+            r={Math.min(width, height) * 0.18}
             fill="#FFE45E"
-            opacity={0.26}
+            opacity={0.68}
           />
           <Circle
             cx={width / 2}
             cy={height / 2}
-            r={Math.min(width, height) * 0.12}
+            r={Math.min(width, height) * 0.1}
             fill="#FFF4D6"
-            opacity={0.45}
+            opacity={0.9}
           />
           <Line
-            x1={width * 0.18}
-            y1={height * 0.24}
-            x2={width * 0.38}
-            y2={height * 0.39}
-            stroke="#FFE45E"
-            strokeWidth={5}
+            x1={width * 0.08}
+            y1={height * 0.18}
+            x2={width * 0.39}
+            y2={height * 0.4}
+            stroke="#B8F34A"
+            strokeWidth={8}
             strokeLinecap="round"
           />
           <Line
-            x1={width * 0.82}
-            y1={height * 0.24}
-            x2={width * 0.62}
-            y2={height * 0.39}
-            stroke="#FFE45E"
-            strokeWidth={5}
+            x1={width * 0.92}
+            y1={height * 0.18}
+            x2={width * 0.61}
+            y2={height * 0.4}
+            stroke="#8C6BFF"
+            strokeWidth={8}
             strokeLinecap="round"
           />
           <Line
-            x1={width * 0.16}
-            y1={height * 0.76}
-            x2={width * 0.38}
-            y2={height * 0.61}
-            stroke="#FFE45E"
-            strokeWidth={5}
+            x1={width * 0.06}
+            y1={height * 0.82}
+            x2={width * 0.39}
+            y2={height * 0.6}
+            stroke="#31B7FF"
+            strokeWidth={8}
             strokeLinecap="round"
           />
           <Line
-            x1={width * 0.84}
-            y1={height * 0.76}
-            x2={width * 0.62}
-            y2={height * 0.61}
+            x1={width * 0.94}
+            y1={height * 0.82}
+            x2={width * 0.61}
+            y2={height * 0.6}
+            stroke="#FF4D9D"
+            strokeWidth={8}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={width * 0.5}
+            y1={height * 0.04}
+            x2={width * 0.5}
+            y2={height * 0.34}
             stroke="#FFE45E"
-            strokeWidth={5}
+            strokeWidth={7}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={width * 0.5}
+            y1={height * 0.96}
+            x2={width * 0.5}
+            y2={height * 0.66}
+            stroke="#FF7A45"
+            strokeWidth={7}
             strokeLinecap="round"
           />
           <SvgText
             x={width / 2}
-            y={height * 0.55}
+            y={height * 0.56}
             fill="#FFF4D6"
-            fontSize={28}
+            fontSize={36}
             fontWeight="900"
             textAnchor="middle"
-            letterSpacing={4}
+            letterSpacing={5}
           >
             BOOM!
           </SvgText>

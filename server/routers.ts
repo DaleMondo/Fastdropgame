@@ -30,11 +30,26 @@ export const appRouter = router({
 
   leaderboard: router({
     top: publicProcedure
-      .input(z.object({ limit: z.number().int().min(1).max(100).default(50) }).optional())
+      .input(
+        z
+          .object({ limit: z.number().int().min(1).max(100).default(50) })
+          .optional(),
+      )
       .query(({ input }) => db.getWorldLeaderboard(input?.limit ?? 50)),
     submit: protectedProcedure
-      .input(z.object({ score: z.number().int().min(0).max(100000000), level: z.number().int().min(1).max(100) }))
-      .mutation(({ ctx, input }) => db.submitBestScore(ctx.user.id, input.score, input.level)),
+      .input(
+        z
+          .object({
+            score: z.number().int().min(0).max(100000000),
+            level: z.number().int().min(1).max(100),
+          })
+          .refine(({ score, level }) => score <= Math.max(500, level * 5000), {
+            message: "Score is not plausible for the submitted level",
+          }),
+      )
+      .mutation(({ ctx, input }) =>
+        db.submitBestScore(ctx.user.id, input.score, input.level),
+      ),
   }),
 
   // TODO: add feature routers here, e.g.

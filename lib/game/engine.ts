@@ -102,8 +102,12 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
 /** Right tilt steers left; left tilt steers right. */
-export function mapAccelerometerToSteer(x: number) {
-  return clamp(-x * 2.35, -1, 1);
+export function mapAccelerometerToSteer(
+  x: number,
+  sensitivity = 2.35,
+  offset = 0,
+) {
+  return clamp(-(x - offset) * sensitivity, -1, 1);
 }
 
 function mulberry32(seed: number) {

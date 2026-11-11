@@ -38,6 +38,11 @@ import { GameText } from "@/components/game-text";
 import { ScreenContainer } from "@/components/screen-container";
 import { getBallSkin, type BallSkin } from "@/lib/game/shop";
 import {
+  DEFAULT_SETTINGS,
+  loadGameSettings,
+  type GameSettings,
+} from "@/lib/game/settings";
+import {
   DANGER_RATIO,
   formatScore,
   getRemainingBoostSeconds,
@@ -58,6 +63,7 @@ const BEST_SCORE_KEY = "ledge-drop-best-score";
 const POINTS_BANK_KEY = "ledge-drop-points-bank";
 const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
 const CONTROL_MODE_KEY = "fast-drop-control-mode";
+const TUTORIAL_SEEN_KEY = "fast-drop-tutorial-seen";
 const TEST_STARTING_POINTS = 100000;
 
 type Phase = "title" | "playing" | "paused" | "gameover";
@@ -543,6 +549,9 @@ export default function HomeScreen() {
   const [bankPoints, setBankPoints] = useState(0);
   const [selectedBallId, setSelectedBallId] = useState("classic");
   const [controlMode, setControlMode] = useState<ControlMode>("tilt");
+  const [gameSettings, setGameSettings] =
+    useState<GameSettings>(DEFAULT_SETTINGS);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>(
     Platform.OS === "web" ? "android-only" : "checking",
   );
@@ -570,20 +579,31 @@ export default function HomeScreen() {
       AsyncStorage.getItem(POINTS_BANK_KEY),
       AsyncStorage.getItem(SELECTED_BALL_KEY),
       AsyncStorage.getItem(CONTROL_MODE_KEY),
-    ]).then(([bestValue, pointsValue, selectedValue, controlValue]) => {
-      if (!mountedRef.current) return;
-      if (bestValue) setBestScore(Number(bestValue));
-      const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
-      const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
-      setBankPoints(seededPoints);
-      if (seededPoints !== persistedPoints)
-        AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(
-          () => undefined,
-        );
-      if (selectedValue) setSelectedBallId(selectedValue);
-      if (controlValue === "tilt" || controlValue === "arrows")
-        setControlMode(controlValue);
-    });
+      AsyncStorage.getItem(TUTORIAL_SEEN_KEY),
+    ]).then(
+      ([
+        bestValue,
+        pointsValue,
+        selectedValue,
+        controlValue,
+        tutorialValue,
+      ]) => {
+        if (!mountedRef.current) return;
+        if (bestValue) setBestScore(Number(bestValue));
+        const persistedPoints = pointsValue === null ? 0 : Number(pointsValue);
+        const seededPoints = Math.max(TEST_STARTING_POINTS, persistedPoints);
+        setBankPoints(seededPoints);
+        if (seededPoints !== persistedPoints)
+          AsyncStorage.setItem(POINTS_BANK_KEY, String(seededPoints)).catch(
+            () => undefined,
+          );
+        if (selectedValue) setSelectedBallId(selectedValue);
+        if (controlValue === "tilt" || controlValue === "arrows")
+          setControlMode(controlValue);
+        if (!tutorialValue) setShowTutorial(true);
+      },
+    );
+    loadGameSettings().then(setGameSettings);
     return () => {
       mountedRef.current = false;
     };
@@ -643,7 +663,11 @@ export default function HomeScreen() {
 
         Accelerometer.setUpdateInterval(120);
         subscription = Accelerometer.addListener(({ x }) => {
-          const nextTilt = mapAccelerometerToSteer(x);
+          const nextTilt = mapAccelerometerToSteer(
+            x,
+            gameSettings.tiltSensitivity,
+            gameSettings.tiltOffset,
+          );
           sensorTiltRef.current = nextTilt;
           setTiltLevel(nextTilt);
           if (mountedRef.current) setSensorStatus("ready");
@@ -658,7 +682,7 @@ export default function HomeScreen() {
       cancelled = true;
       subscription?.remove();
     };
-  }, []);
+  }, [gameSettings.tiltOffset, gameSettings.tiltSensitivity]);
 
   const setManualSteer = useCallback(
     (value: number) => {
@@ -700,6 +724,7 @@ export default function HomeScreen() {
 
   const playEffect = useCallback(
     (player: { seekTo: (seconds: number) => void; play: () => void }) => {
+      if (!gameSettings.sfxEnabled) return;
       try {
         player.seekTo(0);
         player.play();
@@ -707,7 +732,7 @@ export default function HomeScreen() {
         // Audio is optional; gameplay continues silently when unavailable.
       }
     },
-    [],
+    [gameSettings.sfxEnabled],
   );
 
   const startRun = useCallback(() => {
@@ -718,8 +743,8 @@ export default function HomeScreen() {
     setGame(nextGame);
     setNotice("");
     setPhase("playing");
-    musicPlayer.volume = 0.16;
-    musicPlayer.play();
+    musicPlayer.volume = gameSettings.musicEnabled ? 0.16 : 0;
+    if (gameSettings.musicEnabled) musicPlayer.play();
     playEffect(menuPlayer);
     playEffect(rollPlayer);
     lastFrameRef.current = null;
@@ -730,6 +755,7 @@ export default function HomeScreen() {
     playfield.height,
     playfield.width,
     rollPlayer,
+    gameSettings.musicEnabled,
   ]);
 
   const endRun = useCallback(
@@ -754,7 +780,7 @@ export default function HomeScreen() {
       }
       setPhase("gameover");
       setNotice("The ball reached the danger line.");
-      if (Platform.OS !== "web")
+      if (Platform.OS !== "web" && gameSettings.vibrationEnabled)
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
           () => undefined,
         );
@@ -767,6 +793,7 @@ export default function HomeScreen() {
       playEffect,
       saveBest,
       submitScoreMutation,
+      gameSettings.vibrationEnabled,
     ],
   );
 
@@ -1154,6 +1181,12 @@ export default function HomeScreen() {
                     LEADERBOARD
                   </GameText>
                 </Pressable>
+                <Pressable
+                  onPress={() => router.push("/settings")}
+                  style={styles.smallActionButton}
+                >
+                  <GameText style={styles.smallActionText}>SETTINGS</GameText>
+                </Pressable>
               </View>
             </View>
             <Pressable
@@ -1171,6 +1204,32 @@ export default function HomeScreen() {
               <GameText style={styles.creatorStampText}>
                 A DALE CROSSLAND™ CREATION
               </GameText>
+            </View>
+          </View>
+        ) : null}
+
+        {showTutorial && phase === "title" ? (
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <GameText style={styles.modalKicker}>FIRST DROP</GameText>
+              <GameText style={styles.modalTitle}>Find the gap.</GameText>
+              <GameText style={styles.modalBody}>
+                Tilt left and right to steer through every opening. Falling is
+                safe; getting stuck near the top ends the run. Collect speed,
+                clearance, slow-down, and bomb pickups to stay ahead.
+              </GameText>
+              <Pressable
+                onPress={() => {
+                  setShowTutorial(false);
+                  AsyncStorage.setItem(TUTORIAL_SEEN_KEY, "1").catch(
+                    () => undefined,
+                  );
+                }}
+                style={styles.primaryButton}
+              >
+                <GameText style={styles.primaryButtonText}>GOT IT</GameText>
+                <GameText style={styles.primaryButtonArrow}>→</GameText>
+              </Pressable>
             </View>
           </View>
         ) : null}

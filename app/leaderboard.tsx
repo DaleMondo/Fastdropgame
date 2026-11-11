@@ -27,6 +27,9 @@ export default function LeaderboardScreen() {
     },
   );
   const rows = leaderboard.data ?? [];
+  const currentRank = user
+    ? rows.findIndex((item) => item.userId === user.id)
+    : -1;
 
   return (
     <ScreenContainer
@@ -76,13 +79,29 @@ export default function LeaderboardScreen() {
             <GameText style={styles.boardTitle}>TOP DROPS</GameText>
             <GameText style={styles.boardMeta}>BEST SCORE</GameText>
           </View>
+          {isAuthenticated && currentRank >= 0 ? (
+            <View style={styles.placementCard}>
+              <GameText style={styles.placementLabel}>YOUR PLACEMENT</GameText>
+              <GameText style={styles.placementValue}>
+                #{currentRank + 1} · KEEP CLIMBING
+              </GameText>
+            </View>
+          ) : null}
           {leaderboard.isLoading ? (
             <ActivityIndicator color="#FFE45E" style={styles.loader} />
           ) : null}
           {leaderboard.isError ? (
-            <GameText style={styles.emptyText}>
-              World scores are taking a breather. Try again.
-            </GameText>
+            <View>
+              <GameText style={styles.emptyText}>
+                World scores are offline right now.
+              </GameText>
+              <Pressable
+                onPress={() => leaderboard.refetch()}
+                style={styles.retryButton}
+              >
+                <GameText style={styles.retryText}>TRY AGAIN</GameText>
+              </Pressable>
+            </View>
           ) : null}
           {!leaderboard.isLoading &&
           !leaderboard.isError &&
@@ -124,7 +143,7 @@ export default function LeaderboardScreen() {
 
         <GameText style={styles.footerNote}>
           {isAuthenticated
-            ? "Your best authenticated score syncs after each run."
+            ? "Your best authenticated score syncs after each run. If you play offline, it will retry when connected."
             : "Sign in to publish Dale Kay’s best score to the world."}
         </GameText>
       </View>
@@ -217,6 +236,27 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF18",
   },
   boardCardCompact: { padding: 12 },
+  placementCard: {
+    marginTop: 12,
+    marginBottom: 4,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: "#31B7FF18",
+    borderWidth: 1,
+    borderColor: "#31B7FF44",
+  },
+  placementLabel: {
+    color: "#31B7FF",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  placementValue: {
+    color: "#FFF4D6",
+    fontSize: 13,
+    fontWeight: "900",
+    marginTop: 3,
+  },
   boardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -269,6 +309,20 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: "center",
     marginTop: 30,
+  },
+  retryButton: {
+    alignSelf: "center",
+    marginTop: 14,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    backgroundColor: "#31B7FF",
+  },
+  retryText: {
+    color: "#101936",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.1,
   },
   footerNote: {
     color: "#A8B2D8",

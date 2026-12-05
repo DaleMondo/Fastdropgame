@@ -1,23 +1,38 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { startOAuthLogin } from "@/constants/oauth";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import { GameText } from "@/components/game-text";
 import { ScreenContainer } from "@/components/screen-container";
 
+const GUEST_ID_KEY = "fast-drop-guest-id";
+
+type LeaderboardRow = {
+  userId: number | null;
+  guestId: string | null;
+  name: string | null;
+  bestScore: number;
+  bestLevel: number;
+};
+
 export default function LeaderboardScreen() {
   const { user, isAuthenticated } = useAuth();
   const { width } = useWindowDimensions();
   const compact = width < 380;
+  const [guestId, setGuestId] = useState("");
+  const [draftName, setDraftName] = useState("");
+  const [renameNotice, setRenameNotice] = useState("");
   const leaderboard = trpc.leaderboard.top.useQuery(
     { limit: 50 },
     {
@@ -26,10 +41,52 @@ export default function LeaderboardScreen() {
       refetchInterval: 15000,
     },
   );
-  const rows = leaderboard.data ?? [];
+  const renameMutation = trpc.leaderboard.rename.useMutation();
+  const utils = trpc.useUtils();
+  const rows = (leaderboard.data ?? []) as LeaderboardRow[];
+
+  useEffect(() => {
+    AsyncStorage.getItem(GUEST_ID_KEY).then((value) => {
+      if (value) setGuestId(value);
+    });
+  }, []);
+
   const currentRank = user
     ? rows.findIndex((item) => item.userId === user.id)
-    : -1;
+    : guestId
+      ? rows.findIndex((item) => item.guestId === guestId)
+      : -1;
+  const currentEntry = currentRank >= 0 ? rows[currentRank] : undefined;
+  const canEditName = currentRank >= 0 && currentRank < 10;
+
+  useEffect(() => {
+    if (currentEntry?.name) setDraftName(currentEntry.name);
+  }, [currentEntry?.name]);
+
+  const saveName = () => {
+    const name = draftName.trim();
+    if (name.length < 2) {
+      setRenameNotice("Use at least 2 characters.");
+      return;
+    }
+    renameMutation.mutate(
+      { name, guestId: isAuthenticated ? undefined : guestId || undefined },
+      {
+        onSuccess: (result) => {
+          if (!result.updated) {
+            setRenameNotice(
+              "Name editing is available only inside the top 10.",
+            );
+            return;
+          }
+          setRenameNotice("Leaderboard name updated.");
+          utils.leaderboard.top.invalidate();
+        },
+        onError: () =>
+          setRenameNotice("Could not update the leaderboard name."),
+      },
+    );
+  };
 
   return (
     <ScreenContainer
@@ -46,6 +103,14 @@ export default function LeaderboardScreen() {
             <GameText style={styles.kicker}>FAST DROP · WORLD</GameText>
             <GameText style={styles.title}>LEADERBOARD</GameText>
           </View>
+          {user?.role === "admin" ? (
+            <Pressable
+              onPress={() => router.push("/admin")}
+              style={styles.adminButton}
+            >
+              <GameText style={styles.adminButtonText}>ADMIN</GameText>
+            </Pressable>
+          ) : null}
         </View>
 
         <View
@@ -59,7 +124,7 @@ export default function LeaderboardScreen() {
                 compact && styles.identityNameCompact,
               ]}
             >
-              {isAuthenticated ? user?.name || "DALE KAY" : "DALE KAY · GUEST"}
+              {isAuthenticated ? user?.name || "PLAYER" : "GUEST PLAYER"}
             </GameText>
           </View>
           {!isAuthenticated ? (
@@ -74,16 +139,48 @@ export default function LeaderboardScreen() {
           )}
         </View>
 
+        {canEditName ? (
+          <View style={styles.editCard}>
+            <View style={styles.editCopy}>
+              <GameText style={styles.editLabel}>TOP 10 PLAYER</GameText>
+              <GameText style={styles.editHint}>EDIT YOUR BOARD NAME</GameText>
+            </View>
+            <TextInput
+              value={draftName}
+              onChangeText={setDraftName}
+              placeholder="PLAYER"
+              placeholderTextColor="#A8B2D8"
+              maxLength={24}
+              autoCapitalize="words"
+              returnKeyType="done"
+              style={styles.nameInput}
+            />
+            <Pressable
+              onPress={saveName}
+              disabled={renameMutation.isPending}
+              style={styles.saveButton}
+            >
+              <GameText style={styles.saveButtonText}>
+                {renameMutation.isPending ? "..." : "SAVE"}
+              </GameText>
+            </Pressable>
+            {renameNotice ? (
+              <GameText style={styles.renameNotice}>{renameNotice}</GameText>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={[styles.boardCard, compact && styles.boardCardCompact]}>
           <View style={styles.boardHeader}>
             <GameText style={styles.boardTitle}>TOP DROPS</GameText>
             <GameText style={styles.boardMeta}>BEST SCORE</GameText>
           </View>
-          {isAuthenticated && currentRank >= 0 ? (
+          {currentRank >= 0 ? (
             <View style={styles.placementCard}>
               <GameText style={styles.placementLabel}>YOUR PLACEMENT</GameText>
               <GameText style={styles.placementValue}>
-                #{currentRank + 1} · KEEP CLIMBING
+                #{currentRank + 1} ·{" "}
+                {currentRank < 10 ? "NAME EDITS UNLOCKED" : "KEEP CLIMBING"}
               </GameText>
             </View>
           ) : null}
@@ -112,14 +209,13 @@ export default function LeaderboardScreen() {
           ) : null}
           <FlatList
             data={rows}
-            keyExtractor={(item) => String(item.userId)}
+            keyExtractor={(item) =>
+              `${item.userId ?? "guest"}-${item.guestId ?? "user"}`
+            }
             contentContainerStyle={styles.listContent}
             renderItem={({ item, index }) => (
               <View
-                style={[
-                  styles.row,
-                  user?.id === item.userId && styles.currentRow,
-                ]}
+                style={[styles.row, currentRank === index && styles.currentRow]}
               >
                 <GameText style={[styles.rank, index < 3 && styles.topRank]}>
                   {String(index + 1).padStart(2, "0")}
@@ -127,7 +223,7 @@ export default function LeaderboardScreen() {
                 <View style={styles.rowNameWrap}>
                   <GameText style={styles.rowName}>
                     {item.name || "PLAYER"}
-                    {user?.id === item.userId ? " · YOU" : ""}
+                    {currentRank === index ? " · YOU" : ""}
                   </GameText>
                   <GameText style={styles.rowLevel}>
                     LEVEL {item.bestLevel}
@@ -143,8 +239,8 @@ export default function LeaderboardScreen() {
 
         <GameText style={styles.footerNote}>
           {isAuthenticated
-            ? "Your best authenticated score syncs after each run. If you play offline, it will retry when connected."
-            : "Sign in to publish Dale Kay’s best score to the world."}
+            ? "Your best authenticated score syncs after each run."
+            : "Play without signing in. Sign in later to keep a permanent account; top-10 players can edit their board name."}
         </GameText>
       </View>
     </ScreenContainer>
@@ -183,6 +279,18 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: -0.5,
     marginTop: 4,
+  },
+  adminButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 11,
+    backgroundColor: "#8C6BFF",
+  },
+  adminButtonText: {
+    color: "#FFF4D6",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.8,
   },
   identityCard: {
     borderRadius: 18,
@@ -226,6 +334,63 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
+  },
+  editCard: {
+    borderRadius: 16,
+    padding: 12,
+    backgroundColor: "#24315E",
+    borderWidth: 1,
+    borderColor: "#B8F34A55",
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 14,
+  },
+  editCopy: { flex: 1, minWidth: 105 },
+  editLabel: {
+    color: "#B8F34A",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  editHint: {
+    color: "#A8B2D8",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    marginTop: 3,
+  },
+  nameInput: {
+    minWidth: 100,
+    flex: 1,
+    color: "#FFF4D6",
+    backgroundColor: "#101936",
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "#FFFFFF22",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  saveButton: {
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    backgroundColor: "#B8F34A",
+  },
+  saveButtonText: {
+    color: "#101936",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  renameNotice: {
+    width: "100%",
+    color: "#FFE45E",
+    fontSize: 10,
+    fontWeight: "800",
   },
   boardCard: {
     flex: 1,

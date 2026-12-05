@@ -1,4 +1,12 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  index,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -35,3 +43,42 @@ export const leaderboardEntries = mysqlTable("leaderboard_entries", {
 
 export type LeaderboardEntry = typeof leaderboardEntries.$inferSelect;
 export type InsertLeaderboardEntry = typeof leaderboardEntries.$inferInsert;
+
+export const guestLeaderboardEntries = mysqlTable(
+  "guest_leaderboard_entries",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    guestId: varchar("guestId", { length: 64 }).notNull().unique(),
+    name: varchar("name", { length: 40 }).notNull().default("PLAYER"),
+    bestScore: int("bestScore").default(0).notNull(),
+    bestLevel: int("bestLevel").default(1).notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    guestIdIdx: index("guest_leaderboard_guestId_idx").on(table.guestId),
+  }),
+);
+
+export type GuestLeaderboardEntry = typeof guestLeaderboardEntries.$inferSelect;
+export type InsertGuestLeaderboardEntry =
+  typeof guestLeaderboardEntries.$inferInsert;
+
+export const analyticsEvents = mysqlTable(
+  "analytics_events",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    eventType: varchar("eventType", { length: 32 }).notNull(),
+    userId: int("userId"),
+    guestId: varchar("guestId", { length: 64 }),
+    score: int("score"),
+    level: int("level"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    eventTypeIdx: index("analytics_events_eventType_idx").on(table.eventType),
+    createdAtIdx: index("analytics_events_createdAt_idx").on(table.createdAt),
+  }),
+);
+
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+export type InsertAnalyticsEvent = typeof analyticsEvents.$inferInsert;

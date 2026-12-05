@@ -2,30 +2,37 @@ import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import { z } from "zod";
 
+const guestIdSchema = z
+  .string()
+  .trim()
+  .min(16)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const displayNameSchema = z.string().trim().min(2).max(24);
+
+const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user.role !== "admin") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Admin access required",
+    });
+  }
+  return next();
+});
+
 export const appRouter = router({
-  // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
-  }),
-
-  profile: router({
-    setName: protectedProcedure
-      .input(z.object({ name: z.string().trim().min(2).max(40) }))
-      .mutation(async ({ ctx, input }) => {
-        await db.updateUserDisplayName(ctx.user.id, input.name);
-        return { name: input.name };
-      }),
   }),
 
   leaderboard: router({
@@ -36,10 +43,11 @@ export const appRouter = router({
           .optional(),
       )
       .query(({ input }) => db.getWorldLeaderboard(input?.limit ?? 50)),
-    submit: protectedProcedure
+    submit: publicProcedure
       .input(
         z
           .object({
+            guestId: guestIdSchema.optional(),
             score: z.number().int().min(0).max(100000000),
             level: z.number().int().min(1).max(100),
           })
@@ -47,17 +55,76 @@ export const appRouter = router({
             message: "Score is not plausible for the submitted level",
           }),
       )
+      .mutation(async ({ ctx, input }) => {
+        const result = ctx.user
+          ? await db.submitBestScore(ctx.user.id, input.score, input.level)
+          : input.guestId
+            ? await db.submitGuestBestScore(
+                input.guestId,
+                input.score,
+                input.level,
+              )
+            : (() => {
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: "A guest player ID is required",
+                });
+              })();
+        await db.recordAnalyticsEvent({
+          eventType: "score_submitted",
+          userId: ctx.user?.id,
+          guestId: ctx.user ? undefined : input.guestId,
+          score: input.score,
+          level: input.level,
+        });
+        return result;
+      }),
+    rename: publicProcedure
+      .input(
+        z.object({
+          guestId: guestIdSchema.optional(),
+          name: displayNameSchema,
+        }),
+      )
+      .mutation(({ ctx, input }) => {
+        if (!ctx.user && !input.guestId) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "A guest player ID is required",
+          });
+        }
+        return db.renameTopTenEntry({
+          userId: ctx.user?.id,
+          guestId: ctx.user ? undefined : input.guestId,
+          name: input.name,
+        });
+      }),
+  }),
+
+  analytics: router({
+    track: publicProcedure
+      .input(
+        z.object({
+          eventType: z.enum(["app_open", "run_started", "run_completed"]),
+          guestId: guestIdSchema.optional(),
+          score: z.number().int().min(0).max(100000000).optional(),
+          level: z.number().int().min(1).max(100).optional(),
+        }),
+      )
       .mutation(({ ctx, input }) =>
-        db.submitBestScore(ctx.user.id, input.score, input.level),
+        db.recordAnalyticsEvent({
+          eventType: input.eventType,
+          userId: ctx.user?.id,
+          guestId: ctx.user ? undefined : input.guestId,
+          score: input.score,
+          level: input.level,
+        }),
       ),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  admin: router({
+    dashboard: adminProcedure.query(() => db.getAdminDashboard()),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

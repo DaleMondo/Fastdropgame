@@ -64,11 +64,16 @@ const POINTS_BANK_KEY = "ledge-drop-points-bank";
 const SELECTED_BALL_KEY = "ledge-drop-selected-ball";
 const CONTROL_MODE_KEY = "fast-drop-control-mode";
 const TUTORIAL_SEEN_KEY = "fast-drop-tutorial-seen";
+const GUEST_ID_KEY = "fast-drop-guest-id";
 const TEST_STARTING_POINTS = 100000;
 
 type Phase = "title" | "playing" | "paused" | "gameover";
 type SensorStatus = "checking" | "ready" | "unavailable" | "android-only";
 type ControlMode = "tilt" | "arrows";
+
+function createGuestId() {
+  return `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+}
 
 function Football({
   x,
@@ -552,6 +557,7 @@ export default function HomeScreen() {
   const [gameSettings, setGameSettings] =
     useState<GameSettings>(DEFAULT_SETTINGS);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [guestId, setGuestId] = useState(() => createGuestId());
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>(
     Platform.OS === "web" ? "android-only" : "checking",
   );
@@ -562,8 +568,8 @@ export default function HomeScreen() {
   });
   const [notice, setNotice] = useState("");
   const { user, isAuthenticated } = useAuth();
-  const setNameMutation = trpc.profile.setName.useMutation();
   const submitScoreMutation = trpc.leaderboard.submit.useMutation();
+  const trackAnalyticsMutation = trpc.analytics.track.useMutation();
 
   useEffect(() => {
     musicPlayer.loop = true;
@@ -580,6 +586,7 @@ export default function HomeScreen() {
       AsyncStorage.getItem(SELECTED_BALL_KEY),
       AsyncStorage.getItem(CONTROL_MODE_KEY),
       AsyncStorage.getItem(TUTORIAL_SEEN_KEY),
+      AsyncStorage.getItem(GUEST_ID_KEY),
     ]).then(
       ([
         bestValue,
@@ -587,6 +594,7 @@ export default function HomeScreen() {
         selectedValue,
         controlValue,
         tutorialValue,
+        guestValue,
       ]) => {
         if (!mountedRef.current) return;
         if (bestValue) setBestScore(Number(bestValue));
@@ -601,13 +609,19 @@ export default function HomeScreen() {
         if (controlValue === "tilt" || controlValue === "arrows")
           setControlMode(controlValue);
         if (!tutorialValue) setShowTutorial(true);
+        const persistedGuestId = guestValue ?? guestId;
+        setGuestId(persistedGuestId);
+        if (!guestValue)
+          AsyncStorage.setItem(GUEST_ID_KEY, persistedGuestId).catch(
+            () => undefined,
+          );
       },
     );
     loadGameSettings().then(setGameSettings);
     return () => {
       mountedRef.current = false;
     };
-  }, [musicPlayer]);
+  }, [guestId, musicPlayer]);
 
   useFocusEffect(
     useCallback(() => {
@@ -701,15 +715,9 @@ export default function HomeScreen() {
   }, [controlMode]);
 
   useEffect(() => {
-    if (
-      !isAuthenticated ||
-      !user ||
-      user.name === "Dale Kay" ||
-      setNameMutation.isPending
-    )
-      return;
-    setNameMutation.mutate({ name: "Dale Kay" });
-  }, [isAuthenticated, setNameMutation, user]);
+    if (!guestId) return;
+    trackAnalyticsMutation.mutate({ eventType: "app_open", guestId });
+  }, [guestId, trackAnalyticsMutation]);
 
   const saveBest = useCallback(
     (score: number) => {
@@ -743,6 +751,10 @@ export default function HomeScreen() {
     setGame(nextGame);
     setNotice("");
     setPhase("playing");
+    trackAnalyticsMutation.mutate({
+      eventType: "run_started",
+      guestId: isAuthenticated ? undefined : guestId,
+    });
     musicPlayer.volume = gameSettings.musicEnabled ? 0.16 : 0;
     if (gameSettings.musicEnabled) musicPlayer.play();
     playEffect(menuPlayer);
@@ -756,6 +768,9 @@ export default function HomeScreen() {
     playfield.width,
     rollPlayer,
     gameSettings.musicEnabled,
+    isAuthenticated,
+    guestId,
+    trackAnalyticsMutation,
   ]);
 
   const endRun = useCallback(
@@ -772,12 +787,19 @@ export default function HomeScreen() {
       musicPlayer.pause();
       playEffect(landPlayer);
       playEffect(gameoverPlayer);
-      if (isAuthenticated) {
-        submitScoreMutation.mutate({
-          score: Math.floor(score),
-          level: gameRef.current?.level ?? 1,
-        });
-      }
+      const finalScore = Math.floor(score);
+      const finalLevel = gameRef.current?.level ?? 1;
+      submitScoreMutation.mutate({
+        score: finalScore,
+        level: finalLevel,
+        guestId: isAuthenticated ? undefined : guestId,
+      });
+      trackAnalyticsMutation.mutate({
+        eventType: "run_completed",
+        guestId: isAuthenticated ? undefined : guestId,
+        score: finalScore,
+        level: finalLevel,
+      });
       setPhase("gameover");
       setNotice("The ball reached the danger line.");
       if (Platform.OS !== "web" && gameSettings.vibrationEnabled)
@@ -793,6 +815,8 @@ export default function HomeScreen() {
       playEffect,
       saveBest,
       submitScoreMutation,
+      trackAnalyticsMutation,
+      guestId,
       gameSettings.vibrationEnabled,
     ],
   );
@@ -1151,7 +1175,7 @@ export default function HomeScreen() {
                     narrowMenu && styles.accountNameNarrow,
                   ]}
                 >
-                  {isAuthenticated ? "DALE KAY" : "DALE KAY · GUEST"}
+                  {isAuthenticated ? user?.name || "PLAYER" : "GUEST PLAYER"}
                 </GameText>
                 <GameText
                   style={[

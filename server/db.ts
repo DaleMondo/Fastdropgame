@@ -1,4 +1,4 @@
-import { count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   analyticsEvents,
@@ -292,11 +292,13 @@ export async function getAdminDashboard() {
       runsCompleted: 0,
       scoreSubmissions: 0,
       topScores: [],
+      recentScoreSubmissions: [],
     };
   }
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [registered, guests, active, recentEvents] = await Promise.all([
+  const [registered, guests, active, recentEvents, recentScoreEvents] =
+    await Promise.all([
     db.select({ value: count() }).from(users),
     db.select({ value: count() }).from(guestLeaderboardEntries),
     db
@@ -310,11 +312,40 @@ export async function getAdminDashboard() {
       .from(analyticsEvents)
       .where(gte(analyticsEvents.createdAt, since))
       .groupBy(analyticsEvents.eventType),
-  ]);
+      db
+        .select({
+          id: analyticsEvents.id,
+          userId: analyticsEvents.userId,
+          guestId: analyticsEvents.guestId,
+          score: analyticsEvents.score,
+          level: analyticsEvents.level,
+          createdAt: analyticsEvents.createdAt,
+        })
+        .from(analyticsEvents)
+        .where(
+          and(
+            eq(analyticsEvents.eventType, "score_submitted"),
+            gte(analyticsEvents.createdAt, since),
+          ),
+        )
+        .orderBy(desc(analyticsEvents.createdAt))
+        .limit(20),
+    ]);
 
   const eventTotals = new Map(
     recentEvents.map((event) => [event.eventType, Number(event.value)]),
   );
+  const userIds = recentScoreEvents.flatMap((event) =>
+    event.userId === null ? [] : [event.userId],
+  );
+  const recentUsers = userIds.length
+    ? await db
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(inArray(users.id, userIds))
+    : [];
+  const namesByUserId = new Map(recentUsers.map((user) => [user.id, user.name]));
+
   return {
     windowHours: 24,
     registeredPlayers: Number(registered[0]?.value ?? 0),
@@ -324,5 +355,12 @@ export async function getAdminDashboard() {
     runsCompleted: eventTotals.get("run_completed") ?? 0,
     scoreSubmissions: eventTotals.get("score_submitted") ?? 0,
     topScores: await getWorldLeaderboard(10),
+    recentScoreSubmissions: recentScoreEvents.map((event) => ({
+      id: event.id,
+      name: event.userId ? namesByUserId.get(event.userId) ?? "PLAYER" : "GUEST PLAYER",
+      score: event.score ?? 0,
+      level: event.level ?? 1,
+      createdAt: event.createdAt,
+    })),
   };
 }

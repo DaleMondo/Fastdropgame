@@ -20,6 +20,14 @@ type DashboardScore = {
   bestLevel: number;
 };
 
+type DashboardSubmission = {
+  id: number;
+  name: string;
+  score: number;
+  level: number;
+  createdAt: Date | string;
+};
+
 function Metric({
   label,
   value,
@@ -45,7 +53,9 @@ export default function AdminScreen() {
   const dashboard = trpc.admin.dashboard.useQuery(undefined, {
     enabled: isAdmin,
     refetchOnReconnect: true,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    placeholderData: (previous) => previous,
   });
 
   if (loading || (isAdmin && dashboard.isLoading)) {
@@ -85,6 +95,14 @@ export default function AdminScreen() {
 
   const data = dashboard.data;
   const topScores = (data?.topScores ?? []) as DashboardScore[];
+  const recentSubmissions = (data?.recentScoreSubmissions ?? []) as DashboardSubmission[];
+  const lastUpdated = dashboard.dataUpdatedAt
+    ? new Date(dashboard.dataUpdatedAt).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "waiting";
 
   return (
     <ScreenContainer
@@ -101,13 +119,15 @@ export default function AdminScreen() {
             <GameText style={styles.kicker}>DALE KAY · GOD MODE</GameText>
             <GameText style={styles.title}>TRAFFIC ROOM</GameText>
           </View>
-          <View style={styles.livePill}>
-            <GameText style={styles.liveText}>LIVE</GameText>
+          <View style={[styles.livePill, dashboard.isFetching && styles.livePillUpdating]}>
+            <GameText style={styles.liveText}>
+              {dashboard.isFetching ? "UPDATING" : "LIVE"}
+            </GameText>
           </View>
         </View>
 
         <GameText style={styles.subtitle}>
-          Private owner view · rolling last {data?.windowHours ?? 24} hours
+          Private owner view · rolling last {data?.windowHours ?? 24} hours · updated {lastUpdated}
         </GameText>
 
         <View style={styles.metricsGrid}>
@@ -185,6 +205,40 @@ export default function AdminScreen() {
           )}
         </View>
 
+        <View style={styles.activityCard}>
+          <View style={styles.sectionHeader}>
+            <GameText style={styles.sectionTitle}>RECENT SCORE POSTS</GameText>
+            <GameText style={styles.sectionMeta}>LIVE FEED</GameText>
+          </View>
+          {dashboard.isError ? (
+            <GameText style={styles.errorText}>
+              Live activity is temporarily unavailable.
+            </GameText>
+          ) : (
+            <FlatList
+              data={recentSubmissions}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={styles.listContent}
+              renderItem={({ item }) => (
+                <View style={styles.activityRow}>
+                  <View style={styles.scoreNameWrap}>
+                    <GameText style={styles.scoreName}>{item.name}</GameText>
+                    <GameText style={styles.scoreLevel}>
+                      {item.name === "GUEST PLAYER" ? "GUEST" : "REGISTERED"} · LEVEL {item.level} · {new Date(item.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                    </GameText>
+                  </View>
+                  <GameText style={styles.scoreValue}>
+                    {item.score.toLocaleString()}
+                  </GameText>
+                </View>
+              )}
+              ListEmptyComponent={
+                <GameText style={styles.emptyText}>No score posts yet.</GameText>
+              }
+            />
+          )}
+        </View>
+
         <GameText style={styles.privacyNote}>
           Only aggregated gameplay events are shown here. No device identifiers
           or private account details are exposed.
@@ -248,6 +302,10 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.2,
   },
+  livePillUpdating: {
+    backgroundColor: "#31B7FF22",
+    borderColor: "#31B7FF66",
+  },
   subtitle: {
     color: "#A8B2D8",
     fontSize: 11,
@@ -279,7 +337,16 @@ const styles = StyleSheet.create({
   },
   metricValue: { fontSize: 24, fontWeight: "900", marginTop: 4 },
   scoreCard: {
-    flex: 1,
+    minHeight: 245,
+    borderRadius: 22,
+    padding: 16,
+    backgroundColor: "#1B2750F2",
+    borderWidth: 1,
+    borderColor: "#FFFFFF18",
+  },
+  activityCard: {
+    height: 190,
+    marginTop: 12,
     borderRadius: 22,
     padding: 16,
     backgroundColor: "#1B2750F2",
@@ -308,6 +375,13 @@ const styles = StyleSheet.create({
   listContent: { paddingTop: 3, paddingBottom: 8 },
   scoreRow: {
     minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#FFFFFF12",
+  },
+  activityRow: {
+    minHeight: 51,
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: 1,

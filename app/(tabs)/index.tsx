@@ -1104,6 +1104,14 @@ export default function HomeScreen() {
             >
               One way down. Fast choices. Chase the drop.
             </GameText>
+            <View style={styles.stickerRow}>
+              <View style={[styles.sticker, styles.hardestSticker]}>
+                <GameText style={styles.stickerText}>HARDEST GAME EVER!</GameText>
+              </View>
+              <View style={[styles.sticker, styles.freeSticker]}>
+                <GameText style={styles.stickerText}>100% FREE</GameText>
+              </View>
+            </View>
             <View
               style={[
                 styles.titleCard,
@@ -1591,6 +1599,36 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: "center",
     marginTop: 12,
+  },
+  stickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
+  },
+  sticker: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    transform: [{ rotate: "-2deg" }],
+  },
+  hardestSticker: {
+    backgroundColor: "#FF6B5E",
+    borderColor: "#FFB09F",
+  },
+  freeSticker: {
+    backgroundColor: "#B8F34A",
+    borderColor: "#E8FF9B",
+    transform: [{ rotate: "2deg" }],
+  },
+  stickerText: {
+    color: "#101936",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.7,
   },
   titleCard: {
     width: "100%",

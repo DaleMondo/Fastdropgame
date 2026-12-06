@@ -1232,6 +1232,14 @@ export default function HomeScreen() {
                 >
                   <GameText style={styles.smallActionText}>SETTINGS</GameText>
                 </Pressable>
+                {user?.role === "admin" ? (
+                  <Pressable
+                    onPress={() => router.push("/admin")}
+                    style={styles.adminActionButton}
+                  >
+                    <GameText style={styles.adminActionText}>ADMIN</GameText>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
             <Pressable
@@ -1712,6 +1720,20 @@ const styles = StyleSheet.create({
     backgroundColor: "#31B7FF",
   },
   smallActionText: {
+    color: "#101936",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.9,
+  },
+  adminActionButton: {
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    backgroundColor: "#B8F34A",
+    borderWidth: 1,
+    borderColor: "#E8FF9B",
+  },
+  adminActionText: {
     color: "#101936",
     fontSize: 9,
     fontWeight: "900",

@@ -135,11 +135,10 @@ export function useAuth(options?: UseAuthOptions) {
           if (cachedUser) {
             console.log("[useAuth] Native: setting cached user immediately");
             setUser(cachedUser);
-            setLoading(false);
-          } else {
-            // No cached user, check session token
-            fetchUser();
           }
+          // Always refresh from the server so role changes, including the
+          // owner admin role, are reflected on existing devices.
+          fetchUser();
         });
       }
     } else {

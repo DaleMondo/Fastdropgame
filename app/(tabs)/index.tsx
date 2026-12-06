@@ -553,7 +553,9 @@ export default function HomeScreen() {
   const [bestScore, setBestScore] = useState(0);
   const [bankPoints, setBankPoints] = useState(0);
   const [selectedBallId, setSelectedBallId] = useState("classic");
-  const [controlMode, setControlMode] = useState<ControlMode>("tilt");
+  const [controlMode, setControlMode] = useState<ControlMode>(
+    Platform.OS === "web" ? "arrows" : "tilt",
+  );
   const [gameSettings, setGameSettings] =
     useState<GameSettings>(DEFAULT_SETTINGS);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -697,6 +699,19 @@ export default function HomeScreen() {
       subscription?.remove();
     };
   }, [gameSettings.tiltOffset, gameSettings.tiltSensitivity]);
+
+  useEffect(() => {
+    // Web builds and devices without an accelerometer must remain playable.
+    // Do not leave the ball in tilt mode with no input to drive it through gaps.
+    if (
+      Platform.OS === "web" ||
+      sensorStatus === "unavailable" ||
+      sensorStatus === "android-only"
+    ) {
+      setControlMode("arrows");
+      tiltRef.current = manualTiltRef.current;
+    }
+  }, [sensorStatus]);
 
   const setManualSteer = useCallback(
     (value: number) => {
@@ -1032,9 +1047,7 @@ export default function HomeScreen() {
                 {controlMode === "tilt"
                   ? sensorStatus === "ready"
                     ? "TILT TO STEER · TAP FOR ARROWS"
-                    : sensorStatus === "android-only"
-                      ? "ANDROID TILT · TAP FOR ARROWS"
-                      : "CONNECTING TILT · TAP FOR ARROWS"
+                    : "TILT UNAVAILABLE · TAP FOR ARROWS"
                   : "ARROWS ACTIVE · TAP FOR TILT"}
               </GameText>
               {controlMode === "tilt" ? (
@@ -1144,7 +1157,7 @@ export default function HomeScreen() {
                     {sensorStatus === "ready"
                       ? "TILT"
                       : sensorStatus === "android-only"
-                        ? "ANDROID"
+                      ? "ARROWS"
                         : "CHECK"}
                   </GameText>
                 </View>

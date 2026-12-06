@@ -83,6 +83,23 @@ describe("Ledge Drop game engine", () => {
     }
   });
 
+  it("keeps the first frame playable when layout dimensions are temporarily zero", () => {
+    const initial = createInitialGame(0, 0, 42);
+    const firstFrame = stepGame(initial, 0, 0, 0, 0);
+
+    expect(initial.ledges[0].width).toBe(320);
+    expect(initial.player.y).toBeGreaterThan(0);
+    expect(firstFrame.event).not.toBe("gameover");
+    expect(firstFrame.state.score).toBeGreaterThan(0);
+  });
+
+  it("keeps the ball below the danger line on tall browser viewports", () => {
+    const initial = createInitialGame(1280, 1100, 42);
+    const firstFrame = stepGame(initial, 0, 0, 1280, 1100);
+
+    expect(firstFrame.event).not.toBe("gameover");
+  });
+
   it("reverses tilt direction as requested", () => {
     expect(mapAccelerometerToSteer(0.5)).toBeLessThan(0);
     expect(mapAccelerometerToSteer(-0.5)).toBeGreaterThan(0);

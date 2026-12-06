@@ -572,6 +572,8 @@ export default function HomeScreen() {
   const { user, isAuthenticated } = useAuth();
   const submitScoreMutation = trpc.leaderboard.submit.useMutation();
   const trackAnalyticsMutation = trpc.analytics.track.useMutation();
+  const gameWidth = Math.max(playfield.width, windowWidth, 320);
+  const gameHeight = Math.max(playfield.height, windowHeight, 568);
 
   useEffect(() => {
     musicPlayer.loop = true;
@@ -759,7 +761,7 @@ export default function HomeScreen() {
   );
 
   const startRun = useCallback(() => {
-    const nextGame = createInitialGame(playfield.width, playfield.height);
+    const nextGame = createInitialGame(gameWidth, gameHeight);
     tiltRef.current = 0;
     setTiltLevel(0);
     gameRef.current = nextGame;
@@ -779,8 +781,8 @@ export default function HomeScreen() {
     menuPlayer,
     musicPlayer,
     playEffect,
-    playfield.height,
-    playfield.width,
+    gameHeight,
+    gameWidth,
     rollPlayer,
     gameSettings.musicEnabled,
     isAuthenticated,
@@ -857,8 +859,8 @@ export default function HomeScreen() {
           current,
           tilt,
           dt,
-          playfield.width,
-          playfield.height,
+          gameWidth,
+          gameHeight,
         );
         const stageIntensity = Math.min(
           0.34,
@@ -921,8 +923,8 @@ export default function HomeScreen() {
     pickupPlayer,
     playEffect,
     phase,
-    playfield.height,
-    playfield.width,
+    gameHeight,
+    gameWidth,
   ]);
 
   const togglePause = useCallback(() => {
@@ -951,12 +953,12 @@ export default function HomeScreen() {
   const currentGame =
     game ??
     (phase === "title"
-      ? createInitialGame(playfield.width, playfield.height, 7)
+      ? createInitialGame(gameWidth, gameHeight, 7)
       : null);
   const isLive = phase === "playing" || phase === "paused";
-  const compactMenu = playfield.height < 900 || playfield.width < 380;
-  const narrowMenu = playfield.width < 360;
-  const tinyMenu = playfield.height < 760;
+  const compactMenu = gameHeight < 900 || gameWidth < 380;
+  const narrowMenu = gameWidth < 360;
+  const tinyMenu = gameHeight < 760;
 
   return (
     <ScreenContainer
@@ -968,8 +970,8 @@ export default function HomeScreen() {
         {currentGame ? (
           <Playfield
             game={currentGame}
-            width={playfield.width}
-            height={playfield.height}
+            width={gameWidth}
+            height={gameHeight}
             skin={getBallSkin(selectedBallId)}
           />
         ) : null}
@@ -988,7 +990,7 @@ export default function HomeScreen() {
                   color={
                     isInLowZone(
                       currentGame ?? createInitialGame(1, 1),
-                      playfield.height,
+                      gameHeight,
                     )
                       ? "#B8F34A"
                       : "#A8B2D8"
@@ -996,7 +998,7 @@ export default function HomeScreen() {
                 >
                   {isInLowZone(
                     currentGame ?? createInitialGame(1, 1),
-                    playfield.height,
+                    gameHeight,
                   )
                     ? "LOW ZONE +"
                     : "KEEP DROPPING"}

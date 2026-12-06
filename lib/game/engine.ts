@@ -250,6 +250,8 @@ export function createInitialGame(
   height: number,
   seed = Math.floor(Math.random() * 100000),
 ) {
+  width = Math.max(width, 320);
+  height = Math.max(height, 568);
   const random = mulberry32(seed);
   const ledges: Ledge[] = [];
   const powerUps: PowerUp[] = [];
@@ -305,7 +307,7 @@ export function createInitialGame(
     level: 1,
     player: {
       x: width / 2,
-      y: Math.min(150, height * 0.25),
+      y: Math.max(150, height * (DANGER_RATIO + 0.08)),
       vx: 0,
       vy: 0,
       rotation: 0,
@@ -362,6 +364,8 @@ export function stepGame(
   width: number,
   height: number,
 ): { state: GameState; event: GameEvent } {
+  width = Math.max(width, 320);
+  height = Math.max(height, 568);
   const safeDt = clamp(dt, 0.001, 0.05);
   const nextElapsed = state.elapsed + safeDt;
   const acceleration = clamp(tilt, -1, 1);

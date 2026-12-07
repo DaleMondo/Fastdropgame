@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 
@@ -80,15 +80,32 @@ const troubleshootingFaq: FaqItem[] = [
 ];
 
 function FaqSection({ title, items }: { title: string; items: FaqItem[] }) {
+  const [expandedQuestion, setExpandedQuestion] = useState<string | null>(null);
+
   return (
     <View style={styles.sectionCard}>
       <GameText style={styles.sectionTitle}>{title}</GameText>
-      {items.map((item) => (
-        <View key={item.question} style={styles.faqItem}>
-          <GameText style={styles.question}>{item.question}</GameText>
-          <GameText style={styles.answer}>{item.answer}</GameText>
-        </View>
-      ))}
+      {items.map((item, index) => {
+        const isExpanded = expandedQuestion === item.question;
+
+        return (
+          <View
+            key={item.question}
+            style={[styles.faqItem, index === items.length - 1 && styles.lastFaqItem]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isExpanded }}
+              onPress={() => setExpandedQuestion(isExpanded ? null : item.question)}
+              style={({ pressed }) => [styles.questionRow, pressed && styles.questionRowPressed]}
+            >
+              <GameText style={styles.question}>{item.question}</GameText>
+              <GameText style={styles.chevron}>{isExpanded ? "−" : "+"}</GameText>
+            </Pressable>
+            {isExpanded && <GameText style={styles.answer}>{item.answer}</GameText>}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -210,21 +227,40 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   faqItem: {
-    paddingVertical: 14,
+    paddingVertical: 4,
     borderBottomWidth: 1,
     borderBottomColor: "#FFFFFF18",
   },
+  lastFaqItem: { borderBottomWidth: 0 },
+  questionRow: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  questionRowPressed: { opacity: 0.72 },
   question: {
+    flex: 1,
     color: "#FFE45E",
     fontSize: 14,
     lineHeight: 19,
     fontWeight: "900",
   },
+  chevron: {
+    color: "#5BE7FF",
+    fontSize: 22,
+    lineHeight: 24,
+    fontWeight: "900",
+    width: 24,
+    textAlign: "center",
+  },
   answer: {
     color: "#D9E0FF",
     fontSize: 13,
     lineHeight: 20,
-    marginTop: 6,
+    marginBottom: 10,
   },
   primaryButton: {
     flexDirection: "row",

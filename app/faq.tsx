@@ -79,14 +79,25 @@ const troubleshootingFaq: FaqItem[] = [
   },
 ];
 
-function FaqSection({ title, items }: { title: string; items: FaqItem[] }) {
-  const [expandedQuestion, setExpandedQuestion] = useState<string | null>(null);
+const allFaqItems = [...gameplayFaq, ...installationFaq, ...troubleshootingFaq];
+
+function FaqSection({
+  title,
+  items,
+  expandedQuestions,
+  onToggleQuestion,
+}: {
+  title: string;
+  items: FaqItem[];
+  expandedQuestions: Set<string>;
+  onToggleQuestion: (question: string) => void;
+}) {
 
   return (
     <View style={styles.sectionCard}>
       <GameText style={styles.sectionTitle}>{title}</GameText>
       {items.map((item, index) => {
-        const isExpanded = expandedQuestion === item.question;
+        const isExpanded = expandedQuestions.has(item.question);
 
         return (
           <View
@@ -96,7 +107,7 @@ function FaqSection({ title, items }: { title: string; items: FaqItem[] }) {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: isExpanded }}
-              onPress={() => setExpandedQuestion(isExpanded ? null : item.question)}
+              onPress={() => onToggleQuestion(item.question)}
               style={({ pressed }) => [styles.questionRow, pressed && styles.questionRowPressed]}
             >
               <GameText style={styles.question}>{item.question}</GameText>
@@ -111,6 +122,23 @@ function FaqSection({ title, items }: { title: string; items: FaqItem[] }) {
 }
 
 export default function FaqScreen() {
+  const [expandedQuestions, setExpandedQuestions] = useState<Set<string>>(new Set());
+
+  const toggleQuestion = (question: string) => {
+    setExpandedQuestions((current) => {
+      const next = new Set(current);
+      if (next.has(question)) {
+        next.delete(question);
+      } else {
+        next.add(question);
+      }
+      return next;
+    });
+  };
+
+  const expandAll = () => setExpandedQuestions(new Set(allFaqItems.map((item) => item.question)));
+  const collapseAll = () => setExpandedQuestions(new Set());
+
   return (
     <ScreenContainer
       edges={["top", "bottom", "left", "right"]}
@@ -140,9 +168,41 @@ export default function FaqScreen() {
           and get back in the run.
         </GameText>
 
-        <FaqSection title="GAMEPLAY" items={gameplayFaq} />
-        <FaqSection title="INSTALLATION & SAVES" items={installationFaq} />
-        <FaqSection title="TROUBLESHOOTING" items={troubleshootingFaq} />
+        <View style={styles.bulkActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={expandAll}
+            style={({ pressed }) => [styles.bulkButton, pressed && styles.questionRowPressed]}
+          >
+            <GameText style={styles.bulkButtonText}>EXPAND ALL</GameText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={collapseAll}
+            style={({ pressed }) => [styles.bulkButton, pressed && styles.questionRowPressed]}
+          >
+            <GameText style={styles.bulkButtonText}>COLLAPSE ALL</GameText>
+          </Pressable>
+        </View>
+
+        <FaqSection
+          title="GAMEPLAY"
+          items={gameplayFaq}
+          expandedQuestions={expandedQuestions}
+          onToggleQuestion={toggleQuestion}
+        />
+        <FaqSection
+          title="INSTALLATION & SAVES"
+          items={installationFaq}
+          expandedQuestions={expandedQuestions}
+          onToggleQuestion={toggleQuestion}
+        />
+        <FaqSection
+          title="TROUBLESHOOTING"
+          items={troubleshootingFaq}
+          expandedQuestions={expandedQuestions}
+          onToggleQuestion={toggleQuestion}
+        />
 
         <Pressable onPress={() => router.back()} style={styles.primaryButton}>
           <GameText style={styles.primaryText}>BACK TO FAST DROP</GameText>
@@ -210,6 +270,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     marginBottom: 16,
+  },
+  bulkActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 12,
+  },
+  bulkButton: {
+    flex: 1,
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+    backgroundColor: "#31B7FF18",
+    borderWidth: 1,
+    borderColor: "#31B7FF66",
+    paddingHorizontal: 8,
+  },
+  bulkButtonText: {
+    color: "#5BE7FF",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
   },
   sectionCard: {
     borderRadius: 20,

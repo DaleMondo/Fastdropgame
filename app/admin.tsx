@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -58,7 +59,7 @@ export default function AdminScreen() {
     placeholderData: (previous) => previous,
   });
 
-  if (loading || (isAdmin && dashboard.isLoading)) {
+  if (loading && !user) {
     return (
       <ScreenContainer
         edges={["top", "bottom", "left", "right"]}
@@ -110,7 +111,11 @@ export default function AdminScreen() {
       containerClassName="bg-[#101936]"
       safeAreaClassName="bg-[#101936]"
     >
-      <View style={styles.root}>
+      <ScrollView
+        style={styles.root}
+        contentContainerStyle={styles.rootContent}
+        showsVerticalScrollIndicator
+      >
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
             <GameText style={styles.backText}>←</GameText>
@@ -175,6 +180,8 @@ export default function AdminScreen() {
           ) : (
             <FlatList
               data={topScores}
+              scrollEnabled={false}
+              nestedScrollEnabled
               keyExtractor={(item, index) =>
                 `${item.userId ?? item.guestId ?? "player"}-${index}`
               }
@@ -217,6 +224,8 @@ export default function AdminScreen() {
           ) : (
             <FlatList
               data={recentSubmissions}
+              scrollEnabled={false}
+              nestedScrollEnabled
               keyExtractor={(item) => String(item.id)}
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => (
@@ -243,13 +252,18 @@ export default function AdminScreen() {
           Only aggregated gameplay events are shown here. No device identifiers
           or private account details are exposed.
         </GameText>
-      </View>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#101936", padding: 20 },
+  root: { flex: 1, backgroundColor: "#101936" },
+  rootContent: {
+    flexGrow: 1,
+    padding: 20,
+    paddingBottom: 36,
+  },
   centered: {
     flex: 1,
     alignItems: "center",

@@ -125,9 +125,13 @@ export function useAuth(options?: UseAuthOptions) {
     );
     if (autoFetch) {
       if (Platform.OS === "web") {
-        // Web: fetch user from API directly (user will login manually if needed)
-        console.log("[useAuth] Web: fetching user from API...");
-        fetchUser();
+        // Web: show cached identity immediately while refreshing role metadata.
+        // The protected server query remains the source of truth for admin data.
+        console.log("[useAuth] Web: loading cached identity and refreshing...");
+        Auth.getUserInfo().then((cachedUser) => {
+          if (cachedUser) setUser(cachedUser);
+          fetchUser();
+        });
       } else {
         // Native: check for cached user info first for faster initial load
         Auth.getUserInfo().then((cachedUser) => {

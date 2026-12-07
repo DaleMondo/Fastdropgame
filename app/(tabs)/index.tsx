@@ -1229,6 +1229,12 @@ export default function HomeScreen() {
                   </GameText>
                 </Pressable>
                 <Pressable
+                  onPress={() => router.push("/faq")}
+                  style={styles.smallActionButton}
+                >
+                  <GameText style={styles.smallActionText}>FAQ</GameText>
+                </Pressable>
+                <Pressable
                   onPress={() => router.push("/settings")}
                   style={styles.smallActionButton}
                 >

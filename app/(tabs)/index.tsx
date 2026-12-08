@@ -764,6 +764,7 @@ export default function HomeScreen() {
     const nextGame = createInitialGame(gameWidth, gameHeight);
     tiltRef.current = 0;
     setTiltLevel(0);
+    setShowTutorial(false);
     gameRef.current = nextGame;
     setGame(nextGame);
     setNotice("");
@@ -1285,10 +1286,11 @@ export default function HomeScreen() {
                   AsyncStorage.setItem(TUTORIAL_SEEN_KEY, "1").catch(
                     () => undefined,
                   );
+                  startRun();
                 }}
                 style={styles.primaryButton}
               >
-                <GameText style={styles.primaryButtonText}>GOT IT</GameText>
+                <GameText style={styles.primaryButtonText}>GOT IT · PLAY</GameText>
                 <GameText style={styles.primaryButtonArrow}>→</GameText>
               </Pressable>
             </View>

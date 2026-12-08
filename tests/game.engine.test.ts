@@ -100,6 +100,18 @@ describe("Ledge Drop game engine", () => {
     expect(firstFrame.event).not.toBe("gameover");
   });
 
+  it("starts the ball over the first gap with downward motion", () => {
+    const initial = createInitialGame(360, 720, 42);
+    const firstGap = initial.ledges[0];
+    const firstFrame = stepGame(initial, 0, 0.1, 360, 720);
+
+    expect(initial.player.x).toBeCloseTo(
+      firstGap.gapStart + firstGap.gapWidth / 2,
+    );
+    expect(initial.player.vy).toBeGreaterThan(0);
+    expect(firstFrame.state.player.y).toBeGreaterThan(initial.player.y);
+  });
+
   it("reverses tilt direction as requested", () => {
     expect(mapAccelerometerToSteer(0.5)).toBeLessThan(0);
     expect(mapAccelerometerToSteer(-0.5)).toBeGreaterThan(0);

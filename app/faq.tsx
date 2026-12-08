@@ -9,6 +9,7 @@ type FaqItem = {
   question: string;
   answer: string;
 };
+type FaqFeedback = "up" | "down";
 
 const gameplayFaq: FaqItem[] = [
   {
@@ -86,11 +87,15 @@ function FaqSection({
   items,
   expandedQuestions,
   onToggleQuestion,
+  feedbackByQuestion,
+  onFeedback,
 }: {
   title: string;
   items: FaqItem[];
   expandedQuestions: Set<string>;
   onToggleQuestion: (question: string) => void;
+  feedbackByQuestion: Record<string, FaqFeedback | undefined>;
+  onFeedback: (question: string, feedback: FaqFeedback) => void;
 }) {
 
   return (
@@ -113,7 +118,41 @@ function FaqSection({
               <GameText style={styles.question}>{item.question}</GameText>
               <GameText style={styles.chevron}>{isExpanded ? "−" : "+"}</GameText>
             </Pressable>
-            {isExpanded && <GameText style={styles.answer}>{item.answer}</GameText>}
+            {isExpanded ? (
+              <>
+                <GameText style={styles.answer}>{item.answer}</GameText>
+                <View style={styles.feedbackRow}>
+                  <GameText style={styles.feedbackPrompt}>Was this helpful?</GameText>
+                  <View style={styles.feedbackButtons}>
+                    {(["up", "down"] as const).map((feedback) => {
+                      const isSelected = feedbackByQuestion[item.question] === feedback;
+                      return (
+                        <Pressable
+                          key={feedback}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            feedback === "up"
+                              ? "Thumbs up: helpful"
+                              : "Thumbs down: not helpful"
+                          }
+                          accessibilityState={{ selected: isSelected }}
+                          onPress={() => onFeedback(item.question, feedback)}
+                          style={({ pressed }) => [
+                            styles.feedbackButton,
+                            isSelected && styles.feedbackButtonSelected,
+                            pressed && styles.questionRowPressed,
+                          ]}
+                        >
+                          <GameText style={styles.feedbackIcon}>
+                            {feedback === "up" ? "👍" : "👎"}
+                          </GameText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </>
+            ) : null}
           </View>
         );
       })}
@@ -123,6 +162,9 @@ function FaqSection({
 
 export default function FaqScreen() {
   const [expandedQuestions, setExpandedQuestions] = useState<Set<string>>(new Set());
+  const [feedbackByQuestion, setFeedbackByQuestion] = useState<
+    Record<string, FaqFeedback | undefined>
+  >({});
 
   const toggleQuestion = (question: string) => {
     setExpandedQuestions((current) => {
@@ -138,6 +180,9 @@ export default function FaqScreen() {
 
   const expandAll = () => setExpandedQuestions(new Set(allFaqItems.map((item) => item.question)));
   const collapseAll = () => setExpandedQuestions(new Set());
+  const setFeedback = (question: string, feedback: FaqFeedback) => {
+    setFeedbackByQuestion((current) => ({ ...current, [question]: feedback }));
+  };
 
   return (
     <ScreenContainer
@@ -190,18 +235,24 @@ export default function FaqScreen() {
           items={gameplayFaq}
           expandedQuestions={expandedQuestions}
           onToggleQuestion={toggleQuestion}
+          feedbackByQuestion={feedbackByQuestion}
+          onFeedback={setFeedback}
         />
         <FaqSection
           title="INSTALLATION & SAVES"
           items={installationFaq}
           expandedQuestions={expandedQuestions}
           onToggleQuestion={toggleQuestion}
+          feedbackByQuestion={feedbackByQuestion}
+          onFeedback={setFeedback}
         />
         <FaqSection
           title="TROUBLESHOOTING"
           items={troubleshootingFaq}
           expandedQuestions={expandedQuestions}
           onToggleQuestion={toggleQuestion}
+          feedbackByQuestion={feedbackByQuestion}
+          onFeedback={setFeedback}
         />
 
         <Pressable onPress={() => router.back()} style={styles.primaryButton}>
@@ -344,6 +395,34 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 10,
   },
+  feedbackRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: 10,
+  },
+  feedbackPrompt: {
+    color: "#A8B2D8",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  feedbackButtons: { flexDirection: "row", gap: 8 },
+  feedbackButton: {
+    width: 34,
+    height: 30,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#101936AA",
+    borderWidth: 1,
+    borderColor: "#FFFFFF22",
+  },
+  feedbackButtonSelected: {
+    backgroundColor: "#31B7FF44",
+    borderColor: "#5BE7FF",
+  },
+  feedbackIcon: { fontSize: 15 },
   primaryButton: {
     flexDirection: "row",
     alignItems: "center",

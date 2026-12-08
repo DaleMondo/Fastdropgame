@@ -306,10 +306,12 @@ export function createInitialGame(
     stage: 0,
     level: 1,
     player: {
-      x: width / 2,
+      x: ledges[0].gapStart + ledges[0].gapWidth / 2,
       y: Math.max(150, height * (DANGER_RATIO + 0.08)),
       vx: 0,
-      vy: 0,
+      // Give the opening frame visible downward motion so the ball cannot
+      // appear suspended while the player gets oriented.
+      vy: 90,
       rotation: 0,
       radius: PLAYER_RADIUS,
     },

@@ -542,7 +542,7 @@ export default function HomeScreen() {
   );
   const menuPlayer = useAudioPlayer(require("../../assets/audio/menu.wav"));
   const gameRef = useRef<GameState | null>(null);
-  const frameRef = useRef<number | null>(null);
+  const frameRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastFrameRef = useRef<number | null>(null);
   const tiltRef = useRef(0);
   const sensorTiltRef = useRef(0);
@@ -839,67 +839,96 @@ export default function HomeScreen() {
     ],
   );
 
+  const gameLoopContextRef = useRef<{
+    controlMode: ControlMode;
+    width: number;
+    height: number;
+    musicPlayer: typeof musicPlayer;
+    pickupPlayer: typeof pickupPlayer;
+    clearPlayer: typeof clearPlayer;
+    explosionPlayer: typeof explosionPlayer;
+    playEffect: typeof playEffect;
+    endRun: typeof endRun;
+  } | null>(null);
+  gameLoopContextRef.current = {
+    controlMode,
+    width: gameWidth,
+    height: gameHeight,
+    musicPlayer,
+    pickupPlayer,
+    clearPlayer,
+    explosionPlayer,
+    playEffect,
+    endRun,
+  };
+
   useEffect(() => {
     if (phase !== "playing") {
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      if (frameRef.current !== null) clearInterval(frameRef.current);
       frameRef.current = null;
       return;
     }
 
     const tick = (timestamp: number) => {
+      const context = gameLoopContextRef.current;
+      if (!context) return;
       const previous = lastFrameRef.current ?? timestamp;
       const dt = (timestamp - previous) / 1000;
       lastFrameRef.current = timestamp;
       const current = gameRef.current;
       if (current) {
         const tilt =
-          controlMode === "tilt"
+          context.controlMode === "tilt"
             ? sensorTiltRef.current
             : manualTiltRef.current;
         const result = stepGame(
           current,
           tilt,
           dt,
-          gameWidth,
-          gameHeight,
+          context.width,
+          context.height,
         );
+        gameRef.current = result.state;
+        setGame(result.state);
         const stageIntensity = Math.min(
           0.34,
           0.16 + ((result.state.level - 1) / 99) * 0.18,
         );
-        musicPlayer.volume = stageIntensity;
-        gameRef.current = result.state;
-        setGame(result.state);
+        try {
+          context.musicPlayer.volume = stageIntensity;
+        } catch {
+          // Audio is optional; never allow a player failure to stop physics.
+        }
         if (result.event === "powerup") {
-          playEffect(pickupPlayer);
+          context.playEffect(context.pickupPlayer);
           setNotice("SMALL + FAST!");
           if (Platform.OS !== "web")
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
               () => undefined,
             );
         } else if (result.event === "clear") {
-          playEffect(clearPlayer);
+          context.playEffect(context.clearPlayer);
           setNotice("FOUR LEDGES CLEARED!");
           if (Platform.OS !== "web")
             Haptics.notificationAsync(
               Haptics.NotificationFeedbackType.Success,
             ).catch(() => undefined);
         } else if (result.event === "slow") {
-          playEffect(pickupPlayer);
+          context.playEffect(context.pickupPlayer);
           setNotice("SCREEN SLOWED FOR 5 SECONDS!");
           if (Platform.OS !== "web")
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
               () => undefined,
             );
         } else if (result.event === "bomb") {
-          playEffect(explosionPlayer);
+          context.playEffect(context.explosionPlayer);
           setNotice("BOOM! LEDGES CLEARED FOR 1 SECOND!");
           if (Platform.OS !== "web")
             Haptics.notificationAsync(
               Haptics.NotificationFeedbackType.Success,
             ).catch(() => undefined);
         } else if (result.event === "gameover") {
-          endRun(result.state.score);
+          context.endRun(result.state.score);
           return;
         } else if (
           result.state.powerUntil <= result.state.elapsed &&
@@ -908,25 +937,14 @@ export default function HomeScreen() {
           setNotice("");
         }
       }
-      frameRef.current = requestAnimationFrame(tick);
     };
 
-    frameRef.current = requestAnimationFrame(tick);
+    frameRef.current = setInterval(() => tick(Date.now()), 16);
     return () => {
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      if (frameRef.current !== null) clearInterval(frameRef.current);
+      frameRef.current = null;
     };
-  }, [
-    clearPlayer,
-    controlMode,
-    endRun,
-    explosionPlayer,
-    musicPlayer,
-    pickupPlayer,
-    playEffect,
-    phase,
-    gameHeight,
-    gameWidth,
-  ]);
+  }, [phase]);
 
   const togglePause = useCallback(() => {
     if (phase === "paused") {
